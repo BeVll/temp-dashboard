@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Панель температури</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌡</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c1f24;--mut:#6b7280;--line:#e5e7eb;--acc:#2563eb;--warn:#dc2626;--ok:#16a34a}
+:root[data-theme=dark]{--bg:#0f1115;--card:#181b21;--fg:#e8eaed;--mut:#9aa0a6;--line:#2a2e36;--acc:#60a5fa;--warn:#f87171;--ok:#4ade80}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1115;--card:#181b21;--fg:#e8eaed;--mut:#9aa0a6;--line:#2a2e36;--acc:#60a5fa;--warn:#f87171;--ok:#4ade80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0}
+.sub{color:var(--mut);font-size:13px}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:14px}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.v{font-size:26px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+.chart{height:320px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+h2{font-size:15px;margin:0 0 10px}
+#analysis p{margin:6px 0}
+.tbl{max-height:320px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--card);color:var(--mut);font-weight:500}
+.bad{color:var(--warn);font-weight:600}
+.empty{color:var(--mut);padding:40px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Панель температури</h1>
+      <div class="sub" id="status">Завантаження…</div>
+    </div>
+    <div class="ctrl">
+      <button data-h="1">1 год</button><button data-h="6">6 год</button>
+      <button data-h="24" class="on">24 год</button><button data-h="168">7 діб</button>
+      <button id="theme" title="Тема">◐</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><div class="k">Зараз</div><div class="v" id="cur">–</div></div>
+    <div class="card"><div class="k">Середня</div><div class="v" id="avg">–</div></div>
+    <div class="card"><div class="k">Мінімум</div><div class="v" id="min">–</div></div>
+    <div class="card"><div class="k">Максимум</div><div class="v" id="max">–</div></div>
+    <div class="card"><div class="k">Тренд</div><div class="v" id="trend">–</div></div>
+  </div>
+
+  <div class="card"><div class="chart"><canvas id="main"></canvas></div></div>
+
+  <div class="two">
+    <div class="card"><h2>Аналіз</h2><div id="analysis"></div></div>
+    <div class="card"><h2>Середня по годинах доби</h2><div style="height:220px"><canvas id="hourly"></canvas></div></div>
+  </div>
+
+  <div class="card" style="margin-top:12px"><h2>Усі виміри</h2><div class="tbl"><table>
+    <thead><tr><th>Час</th><th>°C</th><th>Вологість</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</div>
+
+<script>
+// ThingSpeak: Channel ID і Read API Key (вкладка API Keys твого каналу)
+const TS_CHANNEL = '3615719';
+const TS_READ_KEY = 'QQ026QMDSZH4CYUJ';
+
+const demo = new URLSearchParams(location.search).has('demo');
+
+// Тягне виміри з ThingSpeak. Для 7 діб беремо середні по 10 хв, щоб влізти в ліміт 8000 точок.
+async function fetchThingSpeak(h) {
+  const start = new Date(Date.now() - h * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+  const p = new URLSearchParams({ api_key: TS_READ_KEY, start, timezone: 'Etc/UTC', results: '8000' });
+  if (h > 24) p.set('average', '10');
+  const r = await fetch(`https://api.thingspeak.com/channels/${TS_CHANNEL}/fields/1.json?` + p);
+  if (!r.ok) throw new Error('ThingSpeak HTTP ' + r.status);
+  const j = await r.json();
+  return (j.feeds || [])
+    .map(f => ({ ts: Date.parse(f.created_at), temp: parseFloat(f.field1), hum: null }))
+    .filter(x => !isNaN(x.temp) && !isNaN(x.ts));
+}
+let hours = 24, mainChart, hourChart;
+
+// --- theme ---
+const root = document.documentElement;
+try { const t = localStorage.getItem('theme'); if (t) root.dataset.theme = t; } catch {}
+document.getElementById('theme').onclick = () => {
+  const dark = getComputedStyle(root).getPropertyValue('--bg').trim() === '#0f1115';
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  render(lastData);
+};
+
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-h]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); hours = +b.dataset.h; load();
+});
+
+function demoData(h) {
+  const out = [], now = Date.now(), step = 60000 * (h > 24 ? 10 : 1);
+  for (let t = now - h * 3600000; t <= now; t += step) {
+    const hr = new Date(t).getHours() + new Date(t).getMinutes() / 60;
+    let temp = 21.5 + 2.2 * Math.sin((hr - 9) / 24 * 2 * Math.PI) + (Math.random() - .5) * .4;
+    if (Math.random() < .004) temp += (Math.random() < .5 ? -1 : 1) * 4;
+    out.push({ ts: t, temp: +temp.toFixed(2), hum: +(42 + 6 * Math.cos(hr / 24 * 2 * Math.PI) + Math.random()).toFixed(1) });
+  }
+  return out;
+}
+
+let lastData = [];
+async function load() {
+  try {
+    const data = demo ? demoData(hours) : await fetchThingSpeak(hours);
+    lastData = data; render(data);
+  } catch (e) { document.getElementById('status').textContent = 'Помилка завантаження: ' + e.message; }
+}
+
+const fmt = v => v == null || isNaN(v) ? '–' : v.toFixed(1) + ' °C';
+const tfmt = ts => new Date(ts).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+function analyze(d) {
+  const n = d.length, ys = d.map(r => r.temp);
+  const avg = ys.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(ys.reduce((a, y) => a + (y - avg) ** 2, 0) / n);
+  // лінійна регресія: x у годинах
+  const x0 = d[0].ts, xs = d.map(r => (r.ts - x0) / 3600000);
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  let num = 0, den = 0;
+  xs.forEach((x, i) => { num += (x - mx) * (ys[i] - avg); den += (x - mx) ** 2; });
+  const slope = den ? num / den : 0, icpt = avg - slope * mx;
+  // аномалії: відхилення від ковзного середнього (вікно 15) більше 3σ залишків
+  const w = 7, resid = ys.map((y, i) => {
+    const s = ys.slice(Math.max(0, i - w), i + w + 1);
+    return y - s.reduce((a, b) => a + b, 0) / s.length;
+  });
+  const rsd = Math.sqrt(resid.reduce((a, r) => a + r * r, 0) / n) || 1;
+  const anomalies = d.filter((r, i) => Math.abs(resid[i]) > 3 * rsd && Math.abs(resid[i]) > 0.8);
+  const lastX = xs[n - 1];
+  // прогноз на годину: тренд останньої години (або всього ряду, якщо даних мало)
+  const recent = d.filter(r => r.ts >= d[n - 1].ts - 3600000);
+  let rs = slope;
+  if (recent.length > 5) {
+    const rx = recent.map(r => (r.ts - x0) / 3600000), ry = recent.map(r => r.temp);
+    const rmx = rx.reduce((a, b) => a + b, 0) / rx.length, rmy = ry.reduce((a, b) => a + b, 0) / ry.length;
+    let a = 0, b = 0; rx.forEach((x, i) => { a += (x - rmx) * (ry[i] - rmy); b += (x - rmx) ** 2; });
+    rs = b ? a / b : slope;
+  }
+  const forecast = ys[n - 1] + rs;
+  const min = d.reduce((a, r) => r.temp < a.temp ? r : a), max = d.reduce((a, r) => r.temp > a.temp ? r : a);
+  return { avg, sd, slope, icpt, x0, lastX, anomalies, forecast, recentSlope: rs, min, max };
+}
+
+function hourlyAvg(d) {
+  const s = Array(24).fill(0), c = Array(24).fill(0);
+  d.forEach(r => { const h = new Date(r.ts).getHours(); s[h] += r.temp; c[h]++; });
+  return s.map((v, i) => c[i] ? +(v / c[i]).toFixed(2) : null);
+}
+
+function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+
+function render(d) {
+  const st = document.getElementById('status');
+  if (!d.length) {
+    st.textContent = 'Немає вимірів за цей період. Чекаю на дані від ESP32…';
+    ['cur', 'avg', 'min', 'max', 'trend'].forEach(id => document.getElementById(id).textContent = '–');
+    document.getElementById('analysis').innerHTML = '<div class="empty">Даних поки немає. Відкрий <a href="?demo=1">?demo=1</a>, щоб побачити приклад.</div>';
+    document.getElementById('rows').innerHTML = '';
+    mainChart?.destroy(); hourChart?.destroy(); mainChart = hourChart = null;
+    return;
+  }
+  const a = analyze(d), last = d[d.length - 1];
+  st.textContent = (demo ? 'ДЕМО-дані · ' : '') + d.length + ' вимірів · останній ' + tfmt(last.ts);
+  document.getElementById('cur').textContent = fmt(last.temp);
+  document.getElementById('avg').textContent = fmt(a.avg);
+  document.getElementById('min').textContent = fmt(a.min.temp);
+  document.getElementById('max').textContent = fmt(a.max.temp);
+  const sl = Math.abs(a.slope) < 0.005 ? 0 : a.slope;
+  document.getElementById('trend').innerHTML = (sl > 0 ? '+' : '') + sl.toFixed(2) + '<span style="font-size:14px;font-weight:400"> °C/год</span>';
+
+  const dir = Math.abs(a.recentSlope) < 0.1 ? 'стабільна' : a.recentSlope > 0 ? 'зростає' : 'падає';
+  const comfort = last.temp < 18 ? 'Холодно (нижче 18 °C).' : last.temp > 26 ? 'Жарко (вище 26 °C).' : 'У зоні комфорту (18–26 °C).';
+  document.getElementById('analysis').innerHTML = `
+    <p>За останній період температура <b>${dir}</b> (${a.recentSlope >= 0 ? '+' : ''}${a.recentSlope.toFixed(2)} °C/год за останню годину).</p>
+    <p>Прогноз на годину вперед: <b>${fmt(a.forecast)}</b>.</p>
+    <p>Коливання: σ = ${a.sd.toFixed(2)} °C, розмах ${(a.max.temp - a.min.temp).toFixed(1)} °C
+       (мін ${fmt(a.min.temp)} о ${tfmt(a.min.ts)}, макс ${fmt(a.max.temp)} о ${tfmt(a.max.ts)}).</p>
+    <p>Аномалій: <b class="${a.anomalies.length ? 'bad' : ''}">${a.anomalies.length}</b>${a.anomalies.length ? ' (позначені червоним на графіку)' : ''}.</p>
+    <p>${comfort}</p>`;
+
+  const fg = css('--mut'), grid = css('--line'), acc = css('--acc'), warn = css('--warn');
+  const pts = d.map(r => ({ x: r.ts, y: r.temp }));
+  const trendLine = [{ x: d[0].ts, y: a.icpt }, { x: last.ts, y: a.icpt + a.slope * a.lastX }];
+  const xTicks = { color: fg, maxTicksLimit: 8, callback: v => new Date(v).toLocaleString('uk-UA', hours > 24 ? { day: '2-digit', month: '2-digit', hour: '2-digit' } : { hour: '2-digit', minute: '2-digit' }) };
+  mainChart?.destroy();
+  mainChart = new Chart(document.getElementById('main'), {
+    type: 'line',
+    data: { datasets: [
+      { label: 'Температура', data: pts, borderColor: acc, backgroundColor: acc + '22', fill: true, pointRadius: 0, borderWidth: 2, tension: .25 },
+      { label: 'Тренд', data: trendLine, borderColor: fg, borderDash: [6, 5], pointRadius: 0, borderWidth: 1.5 },
+      { label: 'Аномалії', data: a.anomalies.map(r => ({ x: r.ts, y: r.temp })), type: 'scatter', backgroundColor: warn, pointRadius: 5 }
+    ] },
+    options: { maintainAspectRatio: false, animation: false, interaction: { mode: 'nearest', intersect: false },
+      scales: { x: { type: 'linear', ticks: xTicks, grid: { color: grid } }, y: { ticks: { color: fg, callback: v => v + '°' }, grid: { color: grid } } },
+      plugins: { legend: { labels: { color: fg } }, tooltip: { callbacks: { title: i => tfmt(i[0].parsed.x), label: i => i.dataset.label + ': ' + i.parsed.y.toFixed(2) + ' °C' } } } }
+  });
+
+  hourChart?.destroy();
+  hourChart = new Chart(document.getElementById('hourly'), {
+    type: 'bar',
+    data: { labels: [...Array(24).keys()].map(h => h + ':00'), datasets: [{ data: hourlyAvg(d), backgroundColor: acc, borderRadius: 3 }] },
+    options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } },
+      scales: { x: { ticks: { color: fg, maxTicksLimit: 12 }, grid: { display: false } }, y: { ticks: { color: fg }, grid: { color: grid }, beginAtZero: false } } }
+  });
+
+  const an = new Set(a.anomalies.map(r => r.ts));
+  document.getElementById('rows').innerHTML = d.slice().reverse().slice(0, 500).map(r =>
+    `<tr><td>${tfmt(r.ts)}</td><td class="${an.has(r.ts) ? 'bad' : ''}">${r.temp.toFixed(2)}</td><td>${r.hum == null ? '–' : r.hum + ' %'}</td></tr>`).join('');
+}
+
+load();
+setInterval(() => { if (!demo) load(); }, 60000);
+</script>
+</body>
+</html>
