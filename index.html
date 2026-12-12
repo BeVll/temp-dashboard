@@ -96,6 +96,13 @@ section{margin-top:14px}
 .mini .rows div{display:flex;justify-content:space-between;gap:8px}
 .mini .rows b{font-weight:700}
 
+/* humidity */
+.humrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.humrow .hv{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:2px 0 4px}
+.humrow .hv small{font-size:14px;font-weight:700;color:var(--text-2);margin-left:3px}
+.hum-chart{height:220px;margin-top:10px}
+.legend i.band-b{height:10px;background:color-mix(in srgb,var(--comfort) 18%,transparent);border:1px solid color-mix(in srgb,var(--comfort) 45%,transparent)}
+
 /* main chart */
 .chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
@@ -186,6 +193,10 @@ footer{margin-top:22px;font-size:12px;color:var(--text-2);text-align:center}
       <div class="k">Зараз</div>
       <div class="big"><span class="val" id="nowVal">–</span><span class="unit">°C</span></div>
       <div><span class="chip" id="nowChip"><span class="sw"></span><span>–</span></span><span class="delta" id="nowDelta"></span></div>
+      <div class="humrow" id="humRow" style="display:none">
+        <div><span class="k">Вологість</span><div class="hv"><span id="humVal">–</span><small>%</small></div><span class="chip" id="humChip"></span></div>
+        <div><span class="k">Точка роси</span><div class="hv"><span id="dewVal">–</span><small>°C</small></div><span class="delta" style="margin:0" id="humDelta"></span></div>
+      </div>
       <div class="scale">
         <div class="bar" id="scaleBar"></div>
         <div class="ticks"><span style="left:0">15°</span><span style="left:26.67%">19°</span><span style="left:60%">24°</span><span style="left:100%">30°</span></div>
@@ -207,6 +218,7 @@ footer{margin-top:22px;font-size:12px;color:var(--text-2);text-align:center}
         <div><span>Мінімум</span><b id="d24min">–</b></div>
         <div><span>Максимум</span><b id="d24max">–</b></div>
         <div><span>Розмах</span><b id="d24span">–</b></div>
+        <div id="d24humRow" style="display:none"><span>Вологість (сер.)</span><b id="d24hum">–</b></div>
         <div><span>Повнота даних</span><b id="d24cov">–</b></div>
       </div>
     </div>
@@ -227,6 +239,20 @@ footer{margin-top:22px;font-size:12px;color:var(--text-2);text-align:center}
       <span><i class="pt"></i>Аномалії</span>
     </div>
     <div class="main-chart"><canvas id="main" aria-label="Графік температури"></canvas></div>
+  </section>
+
+  <section class="card" id="humCard" style="display:none">
+    <div class="chart-head">
+      <div>
+        <h2>Вологість</h2>
+        <p class="hint" id="humHint">&nbsp;</p>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--cold)"></i>Відносна вологість</span>
+      <span><i class="band-b"></i>Комфорт 40–60 %</span>
+    </div>
+    <div class="hum-chart"><canvas id="humChart" aria-label="Графік вологості"></canvas></div>
   </section>
 
   <section class="grid cols-3">
@@ -276,13 +302,13 @@ footer{margin-top:22px;font-size:12px;color:var(--text-2);text-align:center}
     <details id="tblBox">
       <summary><span id="tblTitle">Усі виміри</span></summary>
       <div class="tbl"><table>
-        <thead><tr><th>Час</th><th class="n">°C</th><th class="n">Зміна</th></tr></thead>
+        <thead><tr><th>Час</th><th class="n">°C</th><th class="n">Зміна</th><th class="n">RH %</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
     </details>
   </section>
 
-  <footer>ESP32 + DS18B20 → ThingSpeak · оновлюється щохвилини · <a href="?demo=1">демо-режим</a></footer>
+  <footer>ESP32 + SHT31 → ThingSpeak · оновлюється щохвилини · <a href="?demo=1">демо-режим</a></footer>
 </div>
 <div id="tip"></div>
 
@@ -292,6 +318,7 @@ const TS_CHANNEL = '3615719';
 const TS_READ_KEY = 'QQ026QMDSZH4CYUJ';
 const COLD = 19, WARM = 24;              // межі зони комфорту, °C
 const SCALE_MIN = 15, SCALE_MAX = 30;
+const HUM_LO = 40, HUM_HI = 60;          // комфортна вологість, %
 
 const demo = new URLSearchParams(location.search).has('demo');
 const TZ = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'Etc/UTC';
@@ -315,6 +342,10 @@ const full = ts => dm(ts) + ', ' + hm(ts);
 const dur = ms => { const m = Math.round(ms / M); if (m < 60) return m + ' хв'; const h = Math.floor(m / 60), r = m % 60; return h + ' год' + (r ? ' ' + r + ' хв' : ''); };
 const ago = ts => { const m = Math.round((Date.now() - ts) / M); return m <= 0 ? 'щойно' : m < 60 ? m + ' хв тому' : dur(Date.now() - ts) + ' тому'; };
 const zoneOf = t => t < COLD ? 'cold' : t > WARM ? 'warm' : 'comfort';
+const humZone = h => h < HUM_LO ? 'dry' : h > HUM_HI ? 'wet' : 'ok';
+const HZ = { dry:{name:'Сухо', var:'--warm'}, ok:{name:'Комфортно', var:'--comfort'}, wet:{name:'Волого', var:'--cold'} };
+const dewPoint = (t, h) => { const a = 17.62, b = 243.12, g = Math.log(h / 100) + a * t / (b + t); return b * g / (a - g); };
+const withHum = d => d.filter(r => r.hum != null);
 const ZONE = { cold:{name:'Прохолодно', var:'--cold'}, comfort:{name:'Комфортно', var:'--comfort'}, warm:{name:'Тепло', var:'--warm'} };
 
 // ===== Дані =====
@@ -322,11 +353,12 @@ const localStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate
 async function fetchTS(h, avg) {
   const p = new URLSearchParams({ api_key: TS_READ_KEY, start: localStr(new Date(Date.now() - h * H)), timezone: TZ, results: '8000' });
   if (avg) p.set('average', String(avg));
-  const r = await fetch(`https://api.thingspeak.com/channels/${TS_CHANNEL}/fields/1.json?` + p);
+  const r = await fetch(`https://api.thingspeak.com/channels/${TS_CHANNEL}/feeds.json?` + p);
   if (!r.ok) throw new Error('ThingSpeak HTTP ' + r.status);
   const j = await r.json();
   return (j.feeds || [])
-    .map(f => ({ ts: Date.parse(f.created_at), temp: r1(parseFloat(f.field1)) }))
+    .map(f => ({ ts: Date.parse(f.created_at), temp: r1(parseFloat(f.field1)), hum: f.field2 == null ? null : Math.round(parseFloat(f.field2)) }))
+    .map(x => ({ ...x, hum: isFinite(x.hum) ? x.hum : null }))
     .filter(x => isFinite(x.temp) && isFinite(x.ts))
     .sort((a, b) => a.ts - b.ts);
 }
@@ -340,7 +372,8 @@ function demoTS(h, avg) {
     if (since >= 0 && since < 10 * M) v -= 1.6 * (since / (10 * M));
     if (since >= 10 * M && since < 55 * M) v -= 1.6 * (1 - (since - 10 * M) / (45 * M));
     if (!avg && Math.random() < .002) v += 1.4;                       // поодинокий викид
-    out.push({ ts: t, temp: r1(v) });
+    const hum = Math.round(Math.min(85, Math.max(18, 47 - (v - 21.6) * 4.5 + 6 * Math.sin(t / 9e6) + (Math.random() - .5) * 1.2)));
+    out.push({ ts: t, temp: r1(v), hum });
   }
   return out;
 }
@@ -473,6 +506,19 @@ function renderHero(d24) {
     `<div class="range" style="left:${pct(st.min.temp)}%;width:${Math.max(0.6, pct(st.max.temp) - pct(st.min.temp))}%" title="Діапазон за 24 год: ${f1(st.min.temp)}–${f1(st.max.temp)} °C"></div>` +
     `<div class="marker" style="left:calc(${pct(last.temp)}% - 2px)" title="Зараз ${f1(last.temp)} °C"></div>`);
 
+  const hd = withHum(d24), hrow = document.getElementById('humRow');
+  hrow.style.display = hd.length ? '' : 'none';
+  document.getElementById('d24humRow').style.display = hd.length ? '' : 'none';
+  if (hd.length) {
+    const hl = hd[hd.length - 1], hz = HZ[humZone(hl.hum)];
+    setText('humVal', hl.hum);
+    document.getElementById('humChip').innerHTML = `<span class="sw" style="background:var(${hz.var})"></span><span>${hz.name}</span>`;
+    setText('dewVal', f1(dewPoint(hl.temp, Math.max(1, hl.hum))));
+    const hh = valueAt(hd, hl.ts - H);
+    setText('humDelta', hh ? `${hl.hum - hh.hum > 0 ? '+' : hl.hum - hh.hum < 0 ? '−' : '±'}${Math.abs(hl.hum - hh.hum)} % за годину` : '');
+    setText('d24hum', Math.round(hd.reduce((a, r) => a + r.hum, 0) / hd.length) + ' %');
+  }
+
   const fc = forecast(d24);
   if (fc) {
     setText('fcVal', `${f1(fc.val)} °C`);
@@ -593,6 +639,43 @@ function renderMain(dr, d24) {
   });
 }
 
+let cHum;
+function renderHumidity(dr) {
+  const hd = withHum(dr), card = document.getElementById('humCard');
+  card.style.display = hd.length ? '' : 'none';
+  if (cHum) { cHum.destroy(); cHum = null; }
+  if (!hd.length) return;
+  const step = RANGES[hours].step;
+  const pts = [];
+  hd.forEach((r, i) => { if (i && r.ts - hd[i-1].ts > step * 5 * M) pts.push({ x: hd[i-1].ts + 1, y: null }); pts.push({ x: r.ts, y: r.hum }); });
+  const vals = hd.map(r => r.hum), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const inOk = vals.filter(v => v >= HUM_LO && v <= HUM_HI).length / vals.length;
+  setText('humHint', `середня ${Math.round(avg)} % · від ${Math.min(...vals)} до ${Math.max(...vals)} % · в комфорті ${Math.round(inOk * 100)}% часу`);
+  const col = css('--cold'), ink = css('--text'), ink2 = css('--text-2'), grid = css('--line'), surf = css('--surface');
+  const lo = Math.min(...vals, HUM_LO), hi = Math.max(...vals, HUM_HI);
+  const humBand = { id: 'humBand', beforeDatasetsDraw(c) {
+    const { ctx, chartArea: a, scales: { y } } = c;
+    const top = y.getPixelForValue(HUM_HI), bot = y.getPixelForValue(HUM_LO);
+    ctx.save(); ctx.fillStyle = css('--comfort') + (isDark() ? '1f' : '17'); ctx.fillRect(a.left, top, a.width, bot - top); ctx.restore();
+  }};
+  cHum = new Chart(document.getElementById('humChart'), {
+    type: 'line',
+    data: { datasets: [{ label: 'Вологість', data: pts, borderColor: col, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: surf, pointHoverBackgroundColor: col, tension: 0, spanGaps: false }] },
+    options: {
+      maintainAspectRatio: false, animation: false, layout: { padding: { top: 8 } },
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      scales: {
+        x: { type: 'linear', min: Date.now() - hours * H, max: Date.now(), ticks: { color: ink2, maxTicksLimit: 7, callback: xFmt, maxRotation: 0 }, grid: { color: grid, drawTicks: false }, border: { color: css('--line-strong') } },
+        y: { min: Math.max(0, Math.floor((lo - 4) / 5) * 5), max: Math.min(100, Math.ceil((hi + 4) / 5) * 5), ticks: { color: ink2, maxTicksLimit: 6, callback: v => v + '%' }, grid: { color: grid }, border: { display: false } }
+      },
+      plugins: { legend: { display: false },
+        tooltip: { backgroundColor: ink, titleColor: surf, bodyColor: surf, displayColors: false, padding: 10, cornerRadius: 8, filter: i => i.raw && i.raw.y != null,
+          callbacks: { title: i => full(i[0].parsed.x), label: i => `Вологість: ${i.parsed.y} %` } } }
+    },
+    plugins: [humBand, crossPlugin]
+  });
+}
+
 function renderZones(dr) {
   const c = zones(dr), n = dr.length || 1;
   const p = k => Math.round(c[k] / n * 100);
@@ -698,6 +781,13 @@ function renderInsights(d24, ev) {
     if (fc) add(fc.slope > 0.15 ? '↗' : fc.slope < -0.15 ? '↘' : '→',
       Math.abs(fc.slope) < 0.15 ? `Температура <b>стабільна</b>, через годину буде близько ${f1(fc.val)} °C.` : `Температура <b>${fc.slope > 0 ? 'зростає' : 'падає'}</b> на ${Math.abs(fc.slope).toFixed(1)} °C/год. Через годину буде близько ${f1(fc.val)} °C.`,
       fc.val < COLD && last.temp >= COLD ? 'Схоже, скоро стане прохолодно.' : fc.val > WARM && last.temp <= WARM ? 'Схоже, скоро стане спекотно.' : '');
+    const hd = withHum(d24);
+    if (hd.length) {
+      const hl = hd[hd.length - 1], hz = humZone(hl.hum), dp = dewPoint(hl.temp, Math.max(1, hl.hum));
+      add(hz === 'ok' ? '💧' : hz === 'dry' ? '☁' : '≈', `Вологість <b>${hl.hum}%</b>: ${HZ[hz].name.toLowerCase()}.`,
+        hz === 'dry' ? 'Нижче 40% сохнуть слизові й шкіра. Допоможе зволожувач.' : hz === 'wet' ? (hl.hum > 65 ? 'Понад 65% зростає ризик цвілі. Провітри кімнату.' : 'Трохи вище норми, можна провітрити.') : 'Оптимально для здоров’я і самопочуття (40–60%).');
+      if (hl.temp - dp < 3) add('!', `Точка роси <b>${f1(dp)} °C</b> майже дорівнює температурі повітря.`, 'На холодних поверхнях (вікна, кути) може конденсуватись волога.');
+    }
     const c = zones(d24), pc = Math.round(c.comfort / d24.length * 100);
     add('%', `За добу <b>${pc}% часу</b> температура була в зоні комфорту.`, pc < 70 ? `Найчастіше виходила в зону «${c.cold > c.warm ? 'прохолодно' : 'тепло'}».` : '');
     const cool = ev.filter(e => e.type === 'cool');
@@ -723,7 +813,7 @@ function renderTable(dr) {
   document.getElementById('rows').innerHTML = rows.map((r, i) => {
     const prev = rows[i + 1];
     const d = prev ? r.temp - prev.temp : null;
-    return `<tr><td>${full(r.ts)}</td><td class="n ${an.has(r.ts) ? 'flag' : ''}">${an.has(r.ts) ? '⚠ ' : ''}${f1(r.temp)}</td><td class="n" style="color:var(--text-2)">${d == null ? '' : sgn(d)}</td></tr>`;
+    return `<tr><td>${full(r.ts)}</td><td class="n ${an.has(r.ts) ? 'flag' : ''}">${an.has(r.ts) ? '⚠ ' : ''}${f1(r.temp)}</td><td class="n" style="color:var(--text-2)">${d == null ? '' : sgn(d)}</td><td class="n">${r.hum == null ? '' : r.hum}</td></tr>`;
   }).join('');
 }
 
@@ -749,6 +839,7 @@ function render() {
   renderHeatmap(dw);
   renderHero(d24);
   renderMain(dr, d24);
+  renderHumidity(dr);
   renderZones(dr);
   renderDayNight(dr);
   const ev = events(d24);
