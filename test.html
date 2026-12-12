@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Тест діодів</title>
+<style>
+:root{--bg:#f4f5f7;--surface:#fff;--line:#e7e7e7;--text:#191919;--text-2:#666;--accent:#257de0;--yel:#e6b800;--red:#e5392b;--blue:#2f7de1}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0b;--surface:#191919;--line:#303030;--text:#efefef;--text-2:#9c9c9c;--accent:#338ced}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+main{max-width:460px;margin:0 auto}
+a{color:var(--accent)}
+h1{font-size:20px;margin:6px 0 4px}
+p{color:var(--text-2);font-size:14px;margin:6px 0 14px}
+.led{display:flex;align-items:center;gap:14px;width:100%;padding:16px;margin:0 0 10px;background:var(--surface);border:2px solid var(--line);border-radius:14px;color:var(--text);font-size:17px;cursor:pointer;text-align:left}
+.led i{width:22px;height:22px;border-radius:50%;background:var(--c);opacity:.25;flex:none;transition:.15s}
+.led.on{border-color:var(--c);font-weight:700}
+.led.on i{opacity:1;box-shadow:0 0 14px var(--c)}
+.row{display:flex;gap:10px;margin-bottom:10px}
+.row button,.send{flex:1;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:16px;cursor:pointer}
+.send{display:block;width:100%;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;margin-top:6px}
+button:disabled{opacity:.5;cursor:default}
+#msg{min-height:22px;margin-top:12px;font-size:14px;color:var(--text-2)}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">← До панелі</a></p>
+  <h1>Тест діодів</h1>
+  <p>Обери діоди й натисни «Надіслати». Плата перевіряє команди кожні ~5 с, тож діод увімкнеться за 5–20 с. Тест сам вимикається через 1 хв.</p>
+
+  <button class="led" data-bit="1" style="--c:var(--yel)"><i></i>Жовтий</button>
+  <button class="led" data-bit="2" style="--c:var(--red)"><i></i>Червоний</button>
+  <button class="led" data-bit="4" style="--c:var(--blue)"><i></i>Синій</button>
+
+  <div class="row"><button id="all">Усі</button><button id="none">Жодного</button></div>
+  <button class="send" id="send">Надіслати</button>
+  <div class="row" style="margin-top:10px"><button id="auto">Повернути автоматичний режим</button></div>
+  <div id="msg"></div>
+</main>
+
+<script>
+// Канал ThingSpeak ТІЛЬКИ для команд (не той, що з даними). Ключ запису тут публічний: з ним можна лише керувати діодами.
+const CMD_CHANNEL   = '3618521';
+const CMD_WRITE_KEY = 'YBM6SZK1QKKMRKD0';
+const COOLDOWN = 16; // ThingSpeak: не частіше ніж раз на 15 с
+
+let mask = 0, wait = 0;
+const msg = document.getElementById('msg');
+const send = document.getElementById('send'), autoBtn = document.getElementById('auto');
+
+function paint(){ document.querySelectorAll('.led').forEach(b => b.classList.toggle('on', !!(mask & +b.dataset.bit))); }
+document.querySelectorAll('.led').forEach(b => b.onclick = () => { mask ^= +b.dataset.bit; paint(); });
+document.getElementById('all').onclick  = () => { mask = 7; paint(); };
+document.getElementById('none').onclick = () => { mask = 0; paint(); };
+
+function lock(sec){
+  wait = sec;
+  const tick = () => {
+    if (wait > 0) { send.disabled = autoBtn.disabled = true; send.textContent = 'Зачекай ' + wait + ' с'; wait--; setTimeout(tick, 1000); }
+    else { send.disabled = autoBtn.disabled = false; send.textContent = 'Надіслати'; }
+  };
+  tick();
+}
+
+async function push(value, okText){
+  if (!CMD_CHANNEL || !CMD_WRITE_KEY) { msg.textContent = 'Канал команд ще не налаштований.'; return; }
+  msg.textContent = 'Надсилаю…';
+  try {
+    // no-cors: відповідь не читаємо, запит усе одно доходить до ThingSpeak
+    await fetch('https://api.thingspeak.com/update?api_key=' + encodeURIComponent(CMD_WRITE_KEY) + '&field1=' + value, { mode: 'no-cors' });
+    msg.textContent = okText;
+    lock(COOLDOWN);
+  } catch (e) { msg.textContent = 'Не вдалося надіслати: ' + e.message; }
+}
+send.onclick    = () => push(mask, mask ? 'Надіслано. Діоди увімкнуться за 5–20 с.' : 'Надіслано: усі діоди вимкнуться за 5–20 с.');
+autoBtn.onclick = () => push(8, 'Надіслано. Плата повернеться до автоматичного режиму за 5–20 с.');
+paint();
+</script>
+</body>
+</html>
