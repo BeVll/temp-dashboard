@@ -2,8 +2,10 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Панель температури</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<title>Клімат у кімнаті</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌡</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,6 +16,7 @@
   color-scheme:light;
   --bg:#f4f5f7; --surface:#ffffff; --surface-2:#f0f2f5; --line:#e7e7e7; --line-strong:#c2c2c2; --ring:rgba(11,11,11,.08);
   --text:#191919; --text-2:#666666; --accent:#257de0;
+  --m-temp:#e5611b; --m-hum:#257de0;
   --cold:#257de0; --comfort:#00a888; --warm:#f47230;
   --good-text:#006c10; --critical:#dc3c3d; --warning:#fbb315;
   --hm-c3:#1b64be; --hm-c2:#519ced; --hm-c1:#b6d5f8; --hm-0:#efefef; --hm-w1:#f6c3c3; --hm-w2:#ec7b7b; --hm-w3:#c62f30;
@@ -23,7 +26,7 @@
   :root:where(:not([data-theme="light"])){
     color-scheme:dark;
     --bg:#0b0b0b; --surface:#191919; --surface-2:#222222; --line:#303030; --line-strong:#474747; --ring:rgba(255,255,255,.08);
-    --text:#efefef; --text-2:#9c9c9c; --accent:#338ced;
+    --text:#efefef; --text-2:#9c9c9c; --accent:#338ced; --m-temp:#e76624; --m-hum:#338ced;
     --cold:#338ced; --comfort:#00a888; --warm:#e76624;
     --good-text:#53c556; --critical:#eb6263;
     --hm-c3:#5aa2f2; --hm-c2:#2a6cc0; --hm-c1:#23436a; --hm-0:#383838; --hm-w1:#5e3030; --hm-w2:#a33e3f; --hm-w3:#ec6a6b;
@@ -33,119 +36,167 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#0b0b0b; --surface:#191919; --surface-2:#222222; --line:#303030; --line-strong:#474747; --ring:rgba(255,255,255,.08);
-  --text:#efefef; --text-2:#9c9c9c; --accent:#338ced;
+  --text:#efefef; --text-2:#9c9c9c; --accent:#338ced; --m-temp:#e76624; --m-hum:#338ced;
   --cold:#338ced; --comfort:#00a888; --warm:#e76624;
   --good-text:#53c556; --critical:#eb6263;
   --hm-c3:#5aa2f2; --hm-c2:#2a6cc0; --hm-c1:#23436a; --hm-0:#383838; --hm-w1:#5e3030; --hm-w2:#a33e3f; --hm-w3:#ec6a6b;
   --shadow:none;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 html,body{margin:0;background:var(--bg);color:var(--text)}
-body{font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 56px}
+body{font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 a{color:var(--accent)}
+button{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 12px}
 
-/* header */
-header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:20px}
-.brand h1{font-size:20px;font-weight:800;margin:0;letter-spacing:-.01em}
-.status{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);margin-top:2px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--text-2)}
-.dot.on{background:#0aac23;box-shadow:0 0 0 0 rgba(10,172,35,.5);animation:pulse 2s infinite}
+/* top bar */
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.topbar .in{max-width:1100px;margin:0 auto;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.brand{flex:1;min-width:0}
+.brand h1{font-size:16px;font-weight:800;margin:0;letter-spacing:-.01em;line-height:1.2}
+.status{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status #status{overflow:hidden;text-overflow:ellipsis}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--text-2)}
+.dot.on{background:#0aac23;animation:pulse 2s infinite}
 .dot.off{background:var(--warning)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(10,172,35,.45)}70%{box-shadow:0 0 0 7px rgba(10,172,35,0)}100%{box-shadow:0 0 0 0 rgba(10,172,35,0)}}
 @media (prefers-reduced-motion:reduce){.dot.on{animation:none}}
-.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px}
-.seg button{border:0;background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer}
-.seg button.on{background:var(--text);color:var(--surface)}
-.icon-btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:16px}
+.icon-btn{width:40px;height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);border-radius:12px;cursor:pointer;font-size:17px;line-height:1}
+.icon-btn:active{background:var(--surface-2)}
+.icon-btn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ranges{order:3;flex:1 1 100%;display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px}
+.ranges button{flex:1;min-height:36px;border:0;background:transparent;color:var(--text-2);font-size:13px;font-weight:700;border-radius:9px;cursor:pointer;white-space:nowrap;padding:0 4px}
+.ranges button.on{background:var(--text);color:var(--surface)}
+@media (min-width:760px){.ranges{order:0;flex:0 0 auto}.ranges button{padding:0 14px}}
 
 /* layout */
-.grid{display:grid;gap:14px}
-.hero{grid-template-columns:1.35fr 1fr 1fr}
-.cols-3{grid-template-columns:repeat(3,1fr)}
-.cols-2{grid-template-columns:1fr 1fr}
-@media (max-width:900px){.hero{grid-template-columns:1fr 1fr}.hero .now{grid-column:1/-1}.cols-3{grid-template-columns:1fr}}
-@media (max-width:640px){.hero,.cols-2{grid-template-columns:1fr}}
-section{margin-top:14px}
-.card{background:var(--surface);border:1px solid var(--ring);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
-.card h2{font-size:14px;font-weight:700;margin:0 0 2px}
-.card .hint{font-size:12.5px;color:var(--text-2);margin:0 0 12px}
-.k{font-size:12px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+main{padding-top:14px}
+section{margin-top:22px;scroll-margin-top:128px}
+#overview{margin-top:0}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 10px}
+.sec-h h2{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);margin:0}
+.grid{display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:16px;padding:14px;box-shadow:var(--shadow);min-width:0}
+.card h3{font-size:14px;font-weight:800;margin:0 0 2px}
+.hint{font-size:12.5px;color:var(--text-2);margin:0 0 10px}
+.k{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+.k i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.empty{color:var(--text-2);font-size:13.5px;padding:8px 0}
+@media (min-width:760px){.card{padding:18px 20px}.cols-2{grid-template-columns:1fr 1fr}.cols-3{grid-template-columns:repeat(3,1fr)}}
 
-/* hero now */
-.now .big{display:flex;align-items:flex-start;gap:6px;margin:6px 0 2px}
-.now .val{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.03em}
-.now .unit{font-size:22px;font-weight:700;color:var(--text-2);margin-top:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--surface-2)}
-.chip .sw{width:9px;height:9px;border-radius:3px}
-.delta{font-size:14px;color:var(--text-2);margin-left:8px}
-.scale{margin-top:18px}
-.scale .bar{position:relative;height:10px;border-radius:5px;display:flex;overflow:visible;gap:2px}
-.scale .bar span{height:100%;border-radius:3px}
-.scale .range{position:absolute;top:-7px;height:4px;border-radius:2px;background:var(--text-2);opacity:.55}
-.scale .marker{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--surface)}
-.scale .ticks{position:relative;height:16px;font-size:11.5px;color:var(--text-2);margin-top:8px}
+/* verdict */
+.verdict{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid transparent;margin-bottom:10px}
+.verdict .vi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;font-weight:800;color:#fff}
+.verdict b{display:block;font-size:16.5px;font-weight:800;line-height:1.25}
+.verdict span{display:block;font-size:13.5px;color:var(--text-2);margin-top:1px}
+.verdict.ok{background:color-mix(in srgb,var(--comfort) 13%,var(--surface));border-color:color-mix(in srgb,var(--comfort) 35%,transparent)}
+.verdict.ok .vi{background:var(--comfort)}
+.verdict.attn{background:color-mix(in srgb,var(--warning) 15%,var(--surface));border-color:color-mix(in srgb,var(--warning) 45%,transparent)}
+.verdict.attn .vi{background:#d9920a}
+.verdict.warn{background:color-mix(in srgb,var(--critical) 11%,var(--surface));border-color:color-mix(in srgb,var(--critical) 38%,transparent)}
+.verdict.warn .vi{background:var(--critical)}
+.verdict.off{background:var(--surface);border-color:var(--line)}
+.verdict.off .vi{background:var(--text-2)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{padding:14px 14px 12px}
+.tile .big{display:flex;align-items:baseline;gap:3px;margin:8px 0 6px;line-height:1}
+.tile .val{font-size:clamp(40px,12.5vw,64px);font-weight:800;letter-spacing:-.035em}
+.tile .unit{font-size:clamp(16px,4.5vw,24px);font-weight:700;color:var(--text-2)}
+.tile .sub{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:48px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--surface-2);white-space:nowrap}
+.chip .sw{width:8px;height:8px;border-radius:3px}
+.delta{font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.spark{display:block;width:100%;height:30px;margin-top:10px}
+.scale{margin-top:12px}
+.scale .bar{position:relative;height:8px;border-radius:4px;display:flex;gap:2px}
+.scale .bar>span{height:100%;border-radius:3px}
+.scale .range{position:absolute;top:-6px;height:3px;border-radius:2px;background:var(--text-2);opacity:.55}
+.scale .marker{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--surface)}
+.scale .ticks{position:relative;height:14px;font-size:10.5px;color:var(--text-2);margin-top:6px}
 .scale .ticks span{position:absolute;transform:translateX(-50%)}
 .scale .ticks span:first-child{transform:none}
 .scale .ticks span:last-child{transform:translateX(-100%)}
+.tile.nodata .val{color:var(--text-2)}
+.tile .note{font-size:12.5px;color:var(--text-2);margin-top:6px}
 
-.mini .v{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:6px}
+.mini .v{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:6px;line-height:1.1}
 .mini .s{font-size:13px;color:var(--text-2)}
-.mini .rows{margin-top:10px;display:grid;gap:6px;font-size:13.5px}
-.mini .rows div{display:flex;justify-content:space-between;gap:8px}
-.mini .rows b{font-weight:700}
+.rows{margin-top:10px;display:grid;gap:7px;font-size:13.5px}
+.rows div{display:flex;justify-content:space-between;gap:8px}
+.rows b{font-weight:700}
+.t24{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+.t24 th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);font-weight:700;text-align:right;padding:0 0 6px}
+.t24 th:first-child,.t24 td:first-child{text-align:left;color:var(--text-2)}
+.t24 td{padding:6px 0;border-top:1px solid var(--line);text-align:right;font-weight:700}
+.t24 td:first-child{font-weight:500}
+.t24 small{font-weight:500;color:var(--text-2);margin-left:4px}
 
-/* humidity */
-.humrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.humrow .hv{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:2px 0 4px}
-.humrow .hv small{font-size:14px;font-weight:700;color:var(--text-2);margin-left:3px}
-.hum-chart{height:220px;margin-top:10px}
-.legend i.band-b{height:10px;background:color-mix(in srgb,var(--comfort) 18%,transparent);border:1px solid color-mix(in srgb,var(--comfort) 45%,transparent)}
-
-/* main chart */
-.chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
+/* tabs and charts */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface-2);border-radius:12px;padding:3px;margin-bottom:12px}
+.tabs button{min-height:40px;border:0;background:transparent;border-radius:9px;font-weight:700;font-size:14px;color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.tabs button i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.tabs button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
-.legend i.dash{background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 7px)}
+.legend i.dash{background:repeating-linear-gradient(90deg,var(--m-temp) 0 4px,transparent 4px 7px)}
 .legend i.band{height:10px;background:color-mix(in srgb,var(--comfort) 18%,transparent);border:1px solid color-mix(in srgb,var(--comfort) 45%,transparent)}
 .legend i.pt{width:9px;height:9px;border-radius:50%;background:var(--critical)}
-.toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer;user-select:none}
-.toggle input{accent-color:var(--accent);width:16px;height:16px}
-.main-chart{height:340px;margin-top:10px}
-@media (max-width:640px){.main-chart{height:260px}}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer;user-select:none;min-height:32px}
+.toggle input{accent-color:var(--m-temp);width:18px;height:18px}
+.main-chart{height:270px;margin-top:8px;touch-action:pan-y}
+@media (min-width:760px){.main-chart{height:340px}}
+.hist-chart{height:210px}
 
-/* comfort split */
-.split{display:flex;height:28px;gap:2px;border-radius:8px;overflow:hidden;margin:6px 0 12px}
+/* zones */
+.zbar{margin-bottom:16px}
+.zbar:last-child{margin-bottom:0}
+.zbar .k{margin-bottom:6px}
+.split{display:flex;height:28px;gap:2px;border-radius:8px;overflow:hidden;margin:0 0 10px}
 .split span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;min-width:0;overflow:hidden;white-space:nowrap}
-.kv{display:grid;gap:7px;font-size:13.5px}
+.kv{display:grid;gap:6px;font-size:13.5px}
 .kv div{display:flex;justify-content:space-between;gap:10px}
 .kv .sw{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
 
 /* day/night */
-.dn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
-.dn .box{background:var(--surface-2);border-radius:12px;padding:12px}
-.dn .box .v{font-size:24px;font-weight:800;margin-top:2px}
+.dn{width:100%;border-collapse:collapse;font-size:14px}
+.dn th{font-size:12px;font-weight:700;color:var(--text-2);text-align:right;padding-bottom:6px}
+.dn th:first-child{text-align:left}
+.dn td{padding:8px 0;border-top:1px solid var(--line);text-align:right}
+.dn td:first-child{text-align:left;color:var(--text-2)}
+.dn td b{font-size:19px;font-weight:800}
+.dn td small{display:block;color:var(--text-2);font-size:11.5px}
 
 /* events */
-.events{display:grid;gap:8px;max-height:230px;overflow:auto}
+.events{display:grid;gap:8px;max-height:260px;overflow:auto}
 .ev{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2);font-size:13.5px}
 .ev .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;color:#fff}
 .ev .ic.cool{background:var(--cold)} .ev .ic.heat{background:var(--warm)}
 .ev small{color:var(--text-2);display:block}
-.empty{color:var(--text-2);font-size:13.5px;padding:10px 0}
 
 /* heatmap */
-.hm-scroll{overflow-x:auto;padding-bottom:4px}
-.hm{display:grid;grid-template-columns:64px repeat(24,minmax(22px,1fr));gap:2px;min-width:640px;font-size:11px}
+.hm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.mini-seg{display:inline-flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:2px}
+.mini-seg button{border:0;background:transparent;color:var(--text-2);font-weight:700;font-size:12.5px;min-height:32px;padding:0 12px;border-radius:7px;cursor:pointer}
+.mini-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.hm{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));gap:2px;font-size:10.5px}
 .hm .lab{color:var(--text-2);display:flex;align-items:center;white-space:nowrap}
-.hm .hr{color:var(--text-2);text-align:center}
-.hm .c{height:26px;border-radius:4px;background:var(--surface-2);position:relative;cursor:default}
-.hm .c.na{background:repeating-linear-gradient(135deg,var(--surface-2) 0 4px,transparent 4px 7px)}
-.hm .c:hover{outline:2px solid var(--text);outline-offset:1px;z-index:1}
+.hm .lab.today{color:var(--text);font-weight:800}
+.hm .hr{color:var(--text-2);height:14px;position:relative}
+.hm .hr span{position:absolute;left:0;white-space:nowrap}
+.hm .c{height:24px;border-radius:3px;background:var(--surface-2);cursor:default}
+.hm .c.na{background:repeating-linear-gradient(135deg,var(--surface-2) 0 3px,transparent 3px 6px)}
+.hm .c.sel{outline:2px solid var(--text);outline-offset:1px;position:relative;z-index:1}
+@media (min-width:760px){.hm{grid-template-columns:44px repeat(24,minmax(0,1fr));font-size:11.5px}.hm .c{height:28px;border-radius:4px}}
 .hm-legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin-top:12px;flex-wrap:wrap}
 .hm-legend .ramp{display:flex;gap:2px}
-.hm-legend .ramp span{width:22px;height:10px;border-radius:3px}
+.hm-legend .ramp span{width:20px;height:10px;border-radius:3px}
+.hm-pick{margin-top:10px;min-height:20px;font-size:13px;font-weight:600}
 
 /* insights */
 .ins{display:grid;gap:12px}
@@ -155,161 +206,164 @@ section{margin-top:14px}
 .in .sub{color:var(--text-2);font-size:13px}
 
 /* table */
-details summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary{cursor:pointer;font-weight:800;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px}
 details summary::-webkit-details-marker{display:none}
-details summary::after{content:"+";color:var(--text-2);font-size:18px}
+details summary::after{content:"+";color:var(--text-2);font-size:20px}
 details[open] summary::after{content:"−"}
-.tbl{max-height:360px;overflow:auto;margin-top:12px}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
-th{position:sticky;top:0;background:var(--surface);color:var(--text-2);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-td.n,th.n{text-align:right}
+.tbl{max-height:380px;overflow:auto;margin-top:10px}
+table.data{width:100%;border-collapse:collapse;font-size:13.5px}
+.data th,.data td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+.data th{position:sticky;top:0;background:var(--surface);color:var(--text-2);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.data td.n,.data th.n{text-align:right}
 .flag{color:var(--critical);font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--line-strong);background:var(--surface);border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;margin-top:12px}
+.btn:active{background:var(--surface-2)}
 
-#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12.5px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:10;white-space:nowrap}
-.err{background:color-mix(in srgb,var(--critical) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--critical) 40%,transparent);color:var(--text);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:none}
-footer{margin-top:22px;font-size:12px;color:var(--text-2);text-align:center}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12.5px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:50;white-space:nowrap}
+.err{background:color-mix(in srgb,var(--critical) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--critical) 40%,transparent);color:var(--text);border-radius:12px;padding:12px 16px;margin-bottom:12px;display:none;font-size:13.5px}
+footer{margin:22px 0 8px;font-size:12px;color:var(--text-2);text-align:center}
+
+/* bottom nav (phone) */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0;border-radius:10px;text-decoration:none;color:var(--text-2);font-size:11px;font-weight:700;min-height:48px;justify-content:center}
+.nav a .ic{font-size:18px;line-height:1}
+.nav a.on{color:var(--text);background:var(--surface-2)}
+@media (min-width:900px){.nav{display:none}body{padding-bottom:24px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand">
-      <h1>Панель температури</h1>
-      <div class="status"><span class="dot" id="dot"></span><span id="status">Завантаження…</span></div>
-    </div>
-    <div class="controls">
-      <div class="seg" id="ranges">
-        <button data-h="1">1 год</button><button data-h="6">6 год</button><button data-h="24" class="on">24 год</button><button data-h="168">7 діб</button><button data-h="720">30 діб</button>
-      </div>
-      <button class="icon-btn" id="theme" title="Світла / темна тема" aria-label="Змінити тему">◐</button>
-    </div>
-  </header>
+<div class="topbar"><div class="in">
+  <div class="brand">
+    <h1>Клімат у кімнаті</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Завантаження…</span></div>
+  </div>
+  <button class="icon-btn" id="refresh" title="Оновити" aria-label="Оновити дані"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+  <button class="icon-btn" id="theme" title="Світла / темна тема" aria-label="Змінити тему">◐</button>
+  <div class="ranges" id="ranges" role="group" aria-label="Період">
+    <button data-h="1">1 год</button><button data-h="6">6 год</button><button data-h="24" class="on">24 год</button><button data-h="168">7 діб</button><button data-h="720">30 діб</button>
+  </div>
+</div></div>
 
+<div class="wrap"><main>
   <div class="err" id="err"></div>
 
-  <div class="grid hero">
-    <div class="card now">
-      <div class="k">Зараз</div>
-      <div class="big"><span class="val" id="nowVal">–</span><span class="unit">°C</span></div>
-      <div><span class="chip" id="nowChip"><span class="sw"></span><span>–</span></span><span class="delta" id="nowDelta"></span></div>
-      <div class="humrow" id="humRow" style="display:none">
-        <div><span class="k">Вологість</span><div class="hv"><span id="humVal">–</span><small>%</small></div><span class="chip" id="humChip"></span></div>
-        <div><span class="k">Точка роси</span><div class="hv"><span id="dewVal">–</span><small>°C</small></div><span class="delta" style="margin:0" id="humDelta"></span></div>
+  <section id="overview">
+    <div class="verdict off" id="verdict"><div class="vi">…</div><div><b>Завантаження…</b><span>&nbsp;</span></div></div>
+    <div class="tiles">
+      <div class="card tile" id="tTemp"></div>
+      <div class="card tile" id="tHum"></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:10px">
+      <div class="card mini">
+        <div class="k"><i style="background:var(--m-temp)"></i>Прогноз температури через 1 год</div>
+        <div class="v" id="fcVal">–</div>
+        <div class="s" id="fcSub">&nbsp;</div>
+        <div class="rows">
+          <div><span>Швидкість зміни</span><b id="fcRate">–</b></div>
+          <div><span>Стабільність (3 год)</span><b id="stab">–</b></div>
+        </div>
       </div>
-      <div class="scale">
-        <div class="bar" id="scaleBar"></div>
-        <div class="ticks"><span style="left:0">15°</span><span style="left:26.67%">19°</span><span style="left:60%">24°</span><span style="left:100%">30°</span></div>
+      <div class="card mini">
+        <div class="k">За 24 години</div>
+        <div id="t24"></div>
+        <div class="rows"><div><span>Повнота даних</span><b id="d24cov">–</b></div></div>
       </div>
-    </div>
-    <div class="card mini">
-      <div class="k">Прогноз через 1 год</div>
-      <div class="v" id="fcVal">–</div>
-      <div class="s" id="fcSub">&nbsp;</div>
-      <div class="rows">
-        <div><span>Швидкість зміни</span><b id="fcRate">–</b></div>
-        <div><span>Стабільність (3 год)</span><b id="stab">–</b></div>
-      </div>
-    </div>
-    <div class="card mini">
-      <div class="k">За 24 години</div>
-      <div class="rows" style="margin-top:12px">
-        <div><span>Середня</span><b id="d24avg">–</b></div>
-        <div><span>Мінімум</span><b id="d24min">–</b></div>
-        <div><span>Максимум</span><b id="d24max">–</b></div>
-        <div><span>Розмах</span><b id="d24span">–</b></div>
-        <div id="d24humRow" style="display:none"><span>Вологість (сер.)</span><b id="d24hum">–</b></div>
-        <div><span>Повнота даних</span><b id="d24cov">–</b></div>
-      </div>
-    </div>
-  </div>
-
-  <section class="card">
-    <div class="chart-head">
-      <div>
-        <h2>Температура</h2>
-        <p class="hint" id="chartHint">&nbsp;</p>
-      </div>
-      <label class="toggle"><input type="checkbox" id="smooth"> Згладжування (5 хв)</label>
-    </div>
-    <div class="legend">
-      <span><i style="background:var(--accent)"></i>Температура</span>
-      <span id="lgFc"><i class="dash"></i>Прогноз ±</span>
-      <span><i class="band"></i>Зона комфорту 19–24 °C</span>
-      <span><i class="pt"></i>Аномалії</span>
-    </div>
-    <div class="main-chart"><canvas id="main" aria-label="Графік температури"></canvas></div>
-  </section>
-
-  <section class="card" id="humCard" style="display:none">
-    <div class="chart-head">
-      <div>
-        <h2>Вологість</h2>
-        <p class="hint" id="humHint">&nbsp;</p>
-      </div>
-    </div>
-    <div class="legend">
-      <span><i style="background:var(--cold)"></i>Відносна вологість</span>
-      <span><i class="band-b"></i>Комфорт 40–60 %</span>
-    </div>
-    <div class="hum-chart"><canvas id="humChart" aria-label="Графік вологості"></canvas></div>
-  </section>
-
-  <section class="grid cols-3">
-    <div class="card">
-      <h2>Час у зонах</h2>
-      <p class="hint">Частка часу за обраний період</p>
-      <div class="split" id="split"></div>
-      <div class="kv" id="zoneKv"></div>
-    </div>
-    <div class="card">
-      <h2>День і ніч</h2>
-      <p class="hint">День 07:00–23:00, ніч 23:00–07:00, за обраний період</p>
-      <div class="dn">
-        <div class="box"><div class="k">☀ День</div><div class="v" id="dayAvg">–</div><div class="hint" style="margin:0" id="dayRng"></div></div>
-        <div class="box"><div class="k">☾ Ніч</div><div class="v" id="nightAvg">–</div><div class="hint" style="margin:0" id="nightRng"></div></div>
-      </div>
-      <p class="hint" style="margin:12px 0 0" id="dnDiff"></p>
-    </div>
-    <div class="card">
-      <h2>Події</h2>
-      <p class="hint">Різкі зміни ≥ 0.6 °C за 15 хв, останні 24 год</p>
-      <div class="events" id="events"></div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>Тиждень по годинах</h2>
-    <p class="hint">Середня температура кожної години за останні 7 днів. Колір показує відхилення від середньої за тиждень.</p>
-    <div class="hm-scroll"><div class="hm" id="hm"></div></div>
-    <div class="hm-legend" id="hmLegend"></div>
+  <section id="charts">
+    <div class="sec-h"><h2>Графіки</h2></div>
+    <div class="card">
+      <div class="tabs" id="metricTabs" role="tablist">
+        <button data-m="temp" class="on"><i style="background:var(--m-temp)"></i>Температура</button>
+        <button data-m="hum"><i style="background:var(--m-hum)"></i>Вологість</button>
+      </div>
+      <div class="chart-head">
+        <p class="hint" id="chartHint" style="margin:0">&nbsp;</p>
+        <label class="toggle" id="smoothLbl"><input type="checkbox" id="smooth"> Згладжування 5 хв</label>
+      </div>
+      <div class="legend" id="lgTemp" style="margin-top:8px">
+        <span><i style="background:var(--m-temp)"></i>Температура</span>
+        <span id="lgFc"><i class="dash"></i>Прогноз ±</span>
+        <span><i class="band"></i>Комфорт 19–24 °C</span>
+        <span><i class="pt"></i>Аномалії</span>
+      </div>
+      <div class="legend" id="lgHum" style="margin-top:8px;display:none">
+        <span><i style="background:var(--m-hum)"></i>Відносна вологість</span>
+        <span><i class="band"></i>Комфорт 40–60 %</span>
+      </div>
+      <div class="main-chart" id="wrapTemp"><canvas id="main" aria-label="Графік температури"></canvas></div>
+      <div class="main-chart" id="wrapHum" style="display:none"><canvas id="humChart" aria-label="Графік вологості"></canvas></div>
+      <div class="empty" id="humEmpty" style="display:none">Вологість ще не надходить. Прошийте ThermometerSHT31 і ввімкніть Field 2 у налаштуваннях каналу ThingSpeak.</div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <h3 id="histTitle">Розподіл температур</h3>
+      <p class="hint" id="histHint">&nbsp;</p>
+      <div class="hist-chart"><canvas id="hist" aria-label="Гістограма"></canvas></div>
+    </div>
   </section>
 
-  <section class="grid cols-2">
-    <div class="card">
-      <h2>Висновки</h2>
-      <p class="hint">Що відбувається з температурою</p>
+  <section id="analysis">
+    <div class="sec-h"><h2>Аналіз</h2></div>
+    <div class="card" style="margin-bottom:10px">
+      <h3>Висновки</h3>
+      <p class="hint">Автоматичний розбір за останню добу</p>
       <div class="ins" id="insights"></div>
     </div>
-    <div class="card">
-      <h2>Розподіл температур</h2>
-      <p class="hint" id="histHint">Скільки часу трималась кожна температура</p>
-      <div style="height:250px"><canvas id="hist" aria-label="Гістограма температур"></canvas></div>
+    <div class="grid cols-3">
+      <div class="card">
+        <h3>Час у зонах комфорту</h3>
+        <p class="hint">За обраний період</p>
+        <div id="zones"></div>
+      </div>
+      <div class="card">
+        <h3>День і ніч</h3>
+        <p class="hint">День 07–23, ніч 23–07</p>
+        <div id="dayNight"></div>
+        <p class="hint" style="margin:10px 0 0" id="dnDiff"></p>
+      </div>
+      <div class="card">
+        <h3>Події</h3>
+        <p class="hint">Різкі зміни температури за добу</p>
+        <div class="events" id="events"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="hm-head">
+        <div>
+          <h3>Тиждень по годинах</h3>
+          <p class="hint" style="margin:0">Торкнись клітинки, щоб побачити значення</p>
+        </div>
+        <div class="mini-seg" id="hmTabs"><button data-m="temp" class="on">Темп.</button><button data-m="hum">Волог.</button></div>
+      </div>
+      <div class="hm" id="hm"></div>
+      <div class="hm-pick" id="hmPick"></div>
+      <div class="hm-legend" id="hmLegend"></div>
     </div>
   </section>
 
-  <section class="card">
-    <details id="tblBox">
-      <summary><span id="tblTitle">Усі виміри</span></summary>
-      <div class="tbl"><table>
-        <thead><tr><th>Час</th><th class="n">°C</th><th class="n">Зміна</th><th class="n">RH %</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table></div>
-    </details>
+  <section id="data">
+    <div class="sec-h"><h2>Дані</h2></div>
+    <div class="card">
+      <details id="tblBox">
+        <summary><span id="tblTitle">Усі виміри</span></summary>
+        <div class="tbl"><table class="data">
+          <thead><tr><th>Час</th><th class="n">°C</th><th class="n">Зміна</th><th class="n">RH %</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <button class="btn" id="csv">Завантажити CSV</button>
+      </details>
+    </div>
+    <footer>ESP32 + SHT31 → ThingSpeak · оновлюється щохвилини · <a href="?demo=1">демо-режим</a></footer>
   </section>
+</main></div>
 
-  <footer>ESP32 + SHT31 → ThingSpeak · оновлюється щохвилини · <a href="?demo=1">демо-режим</a></footer>
-</div>
+<nav class="nav" id="nav" aria-label="Розділи">
+  <a href="#overview" class="on"><span class="ic">◎</span>Огляд</a>
+  <a href="#charts"><span class="ic">∿</span>Графіки</a>
+  <a href="#analysis"><span class="ic">✦</span>Аналіз</a>
+  <a href="#data"><span class="ic">≣</span>Дані</a>
+</nav>
 <div id="tip"></div>
 
 <script>
@@ -473,11 +527,14 @@ function valueAt(d, ts) {
 }
 
 // ===== Рендер =====
-let cMain, cHist, state = {};
-const setText = (id, v) => { document.getElementById(id).textContent = v; };
+let cMain, cHist, cHum, state = {}, metric = 'temp', hmMetric = 'temp';
+try { if (localStorage.getItem('metric') === 'hum') metric = 'hum'; } catch {}
+const $ = id => document.getElementById(id);
+const setText = (id, v) => { $(id).textContent = v; };
+const sgnI = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
 
 function renderStatus(d24) {
-  const dot = document.getElementById('dot');
+  const dot = $('dot');
   if (!d24.length) { dot.className = 'dot off'; setText('status', (demo ? 'ДЕМО · ' : '') + 'Немає даних за 24 год'); return; }
   const last = d24[d24.length - 1], age = Date.now() - last.ts;
   const online = age < 5 * M;
@@ -485,38 +542,77 @@ function renderStatus(d24) {
   setText('status', (demo ? 'ДЕМО · ' : '') + (online ? 'Онлайн · оновлено ' + ago(last.ts) : 'Офлайн · немає даних ' + dur(age)));
 }
 
-function renderHero(d24) {
-  const st = stats(d24);
-  const bar = document.getElementById('scaleBar');
-  const pct = v => Math.max(0, Math.min(100, (v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN) * 100));
-  bar.innerHTML = `<span style="width:${pct(COLD)}%;background:var(--cold)"></span><span style="width:${pct(WARM)-pct(COLD)}%;background:var(--comfort)"></span><span style="flex:1;background:var(--warm)"></span>`;
-  if (!st) {
-    ['nowVal','fcVal','fcRate','stab','d24avg','d24min','d24max','d24span','d24cov'].forEach(i => setText(i, '–'));
-    setText('nowDelta', ''); setText('fcSub', 'Немає даних');
-    document.getElementById('nowChip').innerHTML = '<span>Очікую на дані</span>';
-    return;
-  }
-  const last = d24[d24.length - 1];
-  setText('nowVal', f1(last.temp));
-  const z = ZONE[zoneOf(last.temp)];
-  document.getElementById('nowChip').innerHTML = `<span class="sw" style="background:var(${z.var})"></span><span>${z.name}</span>`;
-  const h1 = valueAt(d24, last.ts - H);
-  setText('nowDelta', h1 ? `${sgn(last.temp - h1.temp)} °C за годину` : '');
-  bar.insertAdjacentHTML('beforeend',
-    `<div class="range" style="left:${pct(st.min.temp)}%;width:${Math.max(0.6, pct(st.max.temp) - pct(st.min.temp))}%" title="Діапазон за 24 год: ${f1(st.min.temp)}–${f1(st.max.temp)} °C"></div>` +
-    `<div class="marker" style="left:calc(${pct(last.temp)}% - 2px)" title="Зараз ${f1(last.temp)} °C"></div>`);
+// ----- огляд -----
+function verdict(d24) {
+  if (!d24.length) return { cls: 'off', icon: '?', title: 'Даних поки немає', sub: 'Перевір, чи ESP32 увімкнений і на екрані «cloud OK».' };
+  const last = d24[d24.length - 1], age = Date.now() - last.ts;
+  const hv = last.hum != null ? `, ${last.hum}%` : '';
+  if (age > 15 * M) return { cls: 'warn', icon: '!', title: 'Датчик давно мовчить', sub: `Останній вимір ${ago(last.ts)}: ${f1(last.temp)} °C${hv}. Перевір живлення і Wi-Fi.` };
+  const tz = zoneOf(last.temp), hz = last.hum != null ? humZone(last.hum) : 'ok';
+  if (tz === 'comfort' && hz === 'ok') return { cls: 'ok', icon: '✓', title: 'Усе гаразд', sub: last.hum != null ? `${f1(last.temp)} °C і ${last.hum}%: комфортні умови.` : `${f1(last.temp)} °C: комфортна температура.` };
+  const parts = [], tips = [];
+  if (tz === 'cold') { parts.push('прохолодно'); tips.push('підвищ опалення або закрий вікна'); }
+  if (tz === 'warm') { parts.push('тепло'); tips.push('провітри або зменш опалення'); }
+  if (hz === 'dry') { parts.push('сухо'); tips.push('увімкни зволожувач'); }
+  if (hz === 'wet') { parts.push('волого'); tips.push('провітри кімнату'); }
+  const title = parts.join(' і '), tip = tips.join(', ');
+  return { cls: 'attn', icon: '!', title: title[0].toUpperCase() + title.slice(1), sub: tip[0].toUpperCase() + tip.slice(1) + '.' };
+}
 
-  const hd = withHum(d24), hrow = document.getElementById('humRow');
-  hrow.style.display = hd.length ? '' : 'none';
-  document.getElementById('d24humRow').style.display = hd.length ? '' : 'none';
-  if (hd.length) {
-    const hl = hd[hd.length - 1], hz = HZ[humZone(hl.hum)];
-    setText('humVal', hl.hum);
-    document.getElementById('humChip').innerHTML = `<span class="sw" style="background:var(${hz.var})"></span><span>${hz.name}</span>`;
-    setText('dewVal', f1(dewPoint(hl.temp, Math.max(1, hl.hum))));
-    const hh = valueAt(hd, hl.ts - H);
-    setText('humDelta', hh ? `${hl.hum - hh.hum > 0 ? '+' : hl.hum - hh.hum < 0 ? '−' : '±'}${Math.abs(hl.hum - hh.hum)} % за годину` : '');
-    setText('d24hum', Math.round(hd.reduce((a, r) => a + r.hum, 0) / hd.length) + ' %');
+function spark(d, key, color) {
+  const w = d.filter(r => r[key] != null && r.ts >= Date.now() - 3 * H);
+  if (w.length < 3) return '<div style="height:40px"></div>';
+  const t0 = w[0].ts, span = (w[w.length - 1].ts - t0) || 1, vs = w.map(r => r[key]);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  const mn = key === 'temp' ? 0.6 : 4;
+  if (hi - lo < mn) { const m = (hi + lo) / 2; lo = m - mn / 2; hi = m + mn / 2; }
+  const pts = w.map(r => `${((r.ts - t0) / span * 100).toFixed(1)},${(26 - (r[key] - lo) / (hi - lo) * 24).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Останні 3 години"><polyline points="${pts}" fill="none" stroke="var(${color})" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+function scaleHTML(o) {
+  const pct = v => Math.max(0, Math.min(100, (v - o.min) / (o.max - o.min) * 100));
+  const segs = `<span style="width:${pct(o.lo)}%;background:var(${o.c[0]})"></span><span style="width:${pct(o.hi) - pct(o.lo)}%;background:var(${o.c[1]})"></span><span style="flex:1;background:var(${o.c[2]})"></span>`;
+  const rng = o.rmin != null ? `<div class="range" style="left:${pct(o.rmin)}%;width:${Math.max(0.8, pct(o.rmax) - pct(o.rmin))}%"></div>` : '';
+  const ticks = o.ticks.map(t => `<span style="left:${pct(t)}%">${t}${o.u}</span>`).join('');
+  return `<div class="scale"><div class="bar">${segs}${rng}<div class="marker" style="left:calc(${pct(o.val)}% - 2px)"></div></div><div class="ticks">${ticks}</div></div>`;
+}
+
+function renderOverview(d24) {
+  const v = verdict(d24), ve = $('verdict');
+  ve.className = 'verdict ' + v.cls;
+  ve.innerHTML = `<div class="vi">${v.icon}</div><div><b>${v.title}</b><span>${v.sub}</span></div>`;
+
+  const st = stats(d24), last = d24[d24.length - 1], hd = withHum(d24);
+  const tt = $('tTemp'), th = $('tHum');
+  const head = (name, col) => `<div class="k"><i style="background:var(${col})"></i>${name}</div>`;
+
+  if (!st) {
+    tt.className = 'card tile nodata';
+    tt.innerHTML = head('Температура', '--m-temp') + '<div class="big"><span class="val">–</span><span class="unit">°C</span></div><div class="note">Очікую на дані</div>';
+  } else {
+    const z = ZONE[zoneOf(last.temp)], h1 = valueAt(d24, last.ts - H);
+    tt.className = 'card tile';
+    tt.innerHTML = head('Температура', '--m-temp') +
+      `<div class="big"><span class="val">${f1(last.temp)}</span><span class="unit">°C</span></div>` +
+      `<div class="sub"><span class="chip"><span class="sw" style="background:var(${z.var})"></span>${z.name}</span>${h1 ? `<span class="delta">${sgn(last.temp - h1.temp)} за год</span>` : ''}</div>` +
+      spark(d24, 'temp', '--m-temp') +
+      scaleHTML({ min: SCALE_MIN, max: SCALE_MAX, lo: COLD, hi: WARM, val: last.temp, rmin: st.min.temp, rmax: st.max.temp, c: ['--cold', '--comfort', '--warm'], ticks: [SCALE_MIN, COLD, WARM, SCALE_MAX], u: '°' });
+  }
+
+  if (!hd.length) {
+    th.className = 'card tile nodata';
+    th.innerHTML = head('Вологість', '--m-hum') + '<div class="big"><span class="val">–</span><span class="unit">%</span></div><div class="note">Ще не надходить. Ввімкни Field 2 у ThingSpeak.</div>';
+  } else {
+    const hl = hd[hd.length - 1], hz = HZ[humZone(hl.hum)], hh = valueAt(hd, hl.ts - H);
+    const hvals = hd.map(r => r.hum), dp = dewPoint(hl.temp, Math.max(1, hl.hum));
+    th.className = 'card tile';
+    th.innerHTML = head('Вологість', '--m-hum') +
+      `<div class="big"><span class="val">${hl.hum}</span><span class="unit">%</span></div>` +
+      `<div class="sub"><span class="chip"><span class="sw" style="background:var(${hz.var})"></span>${hz.name}</span>${hh ? `<span class="delta">${sgnI(hl.hum - hh.hum)} за год</span>` : ''}</div>` +
+      spark(d24, 'hum', '--m-hum') +
+      scaleHTML({ min: 0, max: 100, lo: HUM_LO, hi: HUM_HI, val: hl.hum, rmin: Math.min(...hvals), rmax: Math.max(...hvals), c: ['--warm', '--comfort', '--cold'], ticks: [0, HUM_LO, HUM_HI, 100], u: '' });
+    th.insertAdjacentHTML('beforeend', `<div class="note">Точка роси ${f1(dp)} °C</div>`);
   }
 
   const fc = forecast(d24);
@@ -524,18 +620,24 @@ function renderHero(d24) {
     setText('fcVal', `${f1(fc.val)} °C`);
     setText('fcSub', `±${fc.band.toFixed(1)} °C · о ${hm(fc.from.ts + H)}`);
     setText('fcRate', `${sgn(fc.slope)} °C/год`);
-  } else { setText('fcVal', '–'); setText('fcSub', 'Мало свіжих даних для прогнозу'); setText('fcRate', '–'); }
-  const recent = d24.filter(r => r.ts >= last.ts - 3 * H);
-  const sd = (stats(recent) || st).sd;
-  setText('stab', sd < 0.25 ? 'висока' : sd < 0.6 ? 'середня' : 'низька');
+  } else { setText('fcVal', '–'); setText('fcSub', st ? 'Мало свіжих даних для прогнозу' : 'Немає даних'); setText('fcRate', '–'); }
+  if (st) {
+    const recent = d24.filter(r => r.ts >= last.ts - 3 * H);
+    const sd = (stats(recent) || st).sd;
+    setText('stab', sd < 0.25 ? 'висока' : sd < 0.6 ? 'середня' : 'низька');
+  } else setText('stab', '–');
 
-  setText('d24avg', f1(st.avg) + ' °C');
-  setText('d24min', `${f1(st.min.temp)} °C · ${hm(st.min.ts)}`);
-  setText('d24max', `${f1(st.max.temp)} °C · ${hm(st.max.ts)}`);
-  setText('d24span', f1(st.max.temp - st.min.temp) + ' °C');
+  if (!st) { $('t24').innerHTML = '<div class="empty">Немає даних</div>'; setText('d24cov', '–'); return; }
+  const hs = hd.length ? { avg: hd.reduce((a, r) => a + r.hum, 0) / hd.length, min: hd.reduce((a, r) => r.hum < a.hum ? r : a), max: hd.reduce((a, r) => r.hum > a.hum ? r : a) } : null;
+  $('t24').innerHTML = `<table class="t24"><thead><tr><th></th><th>Темп.</th><th>Волог.</th></tr></thead><tbody>
+    <tr><td>Середня</td><td>${f1(st.avg)}°</td><td>${hs ? Math.round(hs.avg) + '%' : '–'}</td></tr>
+    <tr><td>Мінімум</td><td>${f1(st.min.temp)}°<small>${hm(st.min.ts)}</small></td><td>${hs ? hs.min.hum + '%<small>' + hm(hs.min.ts) + '</small>' : '–'}</td></tr>
+    <tr><td>Максимум</td><td>${f1(st.max.temp)}°<small>${hm(st.max.ts)}</small></td><td>${hs ? hs.max.hum + '%<small>' + hm(hs.max.ts) + '</small>' : '–'}</td></tr>
+  </tbody></table>`;
   setText('d24cov', Math.round(coverage(d24, 24, 1) * 100) + '%');
 }
 
+// ----- графіки -----
 // плагіни Chart.js
 const bandPlugin = { id: 'band', beforeDatasetsDraw(c, _, o) {
   const { ctx, chartArea: a, scales: { x, y } } = c;
@@ -579,6 +681,7 @@ const crossPlugin = { id: 'cross', afterDatasetsDraw(c) {
   ctx.save(); ctx.strokeStyle = css('--line-strong'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); ctx.restore();
 }};
 
+
 function xFmt(v) {
   const d = new Date(v);
   return hours > 24 ? dm(v) + (hours <= 168 ? ' ' + pad(d.getHours()) + ':00' : '') : hm(v);
@@ -598,7 +701,7 @@ function renderMain(dr, d24) {
     ? `${st.n} вимірів${step > 1 ? ' (середні по ' + step + ' хв)' : ''} · середня ${f1(st.avg)} °C` + (gp.length ? ` · пропусків у даних: ${gp.length}` : '')
     : 'Немає даних за цей період');
 
-  const accent = css('--accent'), ink = css('--text'), ink2 = css('--text-2'), grid = css('--line'), surf = css('--surface');
+  const accent = css('--m-temp'), ink = css('--text'), ink2 = css('--text-2'), grid = css('--line'), surf = css('--surface');
   const xmin = Date.now() - hours * H, xmax = fc ? fc.from.ts + H : Date.now();
   const ys = data.map(r => r.temp).concat(fc ? [fc.val + fc.band, fc.val - fc.band] : []);
   const lo = ys.length ? Math.min(...ys) : COLD, hi = ys.length ? Math.max(...ys) : WARM;
@@ -639,33 +742,36 @@ function renderMain(dr, d24) {
   });
 }
 
-let cHum;
+
 function renderHumidity(dr) {
-  const hd = withHum(dr), card = document.getElementById('humCard');
-  card.style.display = hd.length ? '' : 'none';
+  const hd = withHum(dr), has = hd.length > 0;
+  $('wrapHum').style.display = has ? '' : 'none';
+  $('humEmpty').style.display = has ? 'none' : '';
+  $('lgHum').style.display = has ? '' : 'none';
   if (cHum) { cHum.destroy(); cHum = null; }
-  if (!hd.length) return;
+  if (!has) { setText('chartHint', 'Немає даних про вологість за цей період'); return; }
   const step = RANGES[hours].step;
   const pts = [];
   hd.forEach((r, i) => { if (i && r.ts - hd[i-1].ts > step * 5 * M) pts.push({ x: hd[i-1].ts + 1, y: null }); pts.push({ x: r.ts, y: r.hum }); });
   const vals = hd.map(r => r.hum), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
   const inOk = vals.filter(v => v >= HUM_LO && v <= HUM_HI).length / vals.length;
-  setText('humHint', `середня ${Math.round(avg)} % · від ${Math.min(...vals)} до ${Math.max(...vals)} % · в комфорті ${Math.round(inOk * 100)}% часу`);
-  const col = css('--cold'), ink = css('--text'), ink2 = css('--text-2'), grid = css('--line'), surf = css('--surface');
+  setText('chartHint', `середня ${Math.round(avg)}% · ${Math.min(...vals)}–${Math.max(...vals)}% · в комфорті ${Math.round(inOk * 100)}% часу`);
+  const col = css('--m-hum'), ink = css('--text'), ink2 = css('--text-2'), grid = css('--line'), surf = css('--surface');
   const lo = Math.min(...vals, HUM_LO), hi = Math.max(...vals, HUM_HI);
   const humBand = { id: 'humBand', beforeDatasetsDraw(c) {
     const { ctx, chartArea: a, scales: { y } } = c;
     const top = y.getPixelForValue(HUM_HI), bot = y.getPixelForValue(HUM_LO);
     ctx.save(); ctx.fillStyle = css('--comfort') + (isDark() ? '1f' : '17'); ctx.fillRect(a.left, top, a.width, bot - top); ctx.restore();
   }};
-  cHum = new Chart(document.getElementById('humChart'), {
+  cHum = new Chart($('humChart'), {
     type: 'line',
-    data: { datasets: [{ label: 'Вологість', data: pts, borderColor: col, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: surf, pointHoverBackgroundColor: col, tension: 0, spanGaps: false }] },
+    data: { datasets: [{ label: 'Вологість', data: pts, borderColor: col, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: surf, pointHoverBackgroundColor: col, tension: 0, spanGaps: false,
+      fill: 'start', backgroundColor: c => { const a = c.chart.chartArea; if (!a) return 'transparent'; const g = c.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, col + '40'); g.addColorStop(1, col + '00'); return g; } }] },
     options: {
       maintainAspectRatio: false, animation: false, layout: { padding: { top: 8 } },
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       scales: {
-        x: { type: 'linear', min: Date.now() - hours * H, max: Date.now(), ticks: { color: ink2, maxTicksLimit: 7, callback: xFmt, maxRotation: 0 }, grid: { color: grid, drawTicks: false }, border: { color: css('--line-strong') } },
+        x: { type: 'linear', min: Date.now() - hours * H, max: Date.now(), ticks: { color: ink2, maxTicksLimit: 6, callback: xFmt, maxRotation: 0 }, grid: { color: grid, drawTicks: false }, border: { color: css('--line-strong') } },
         y: { min: Math.max(0, Math.floor((lo - 4) / 5) * 5), max: Math.min(100, Math.ceil((hi + 4) / 5) * 5), ticks: { color: ink2, maxTicksLimit: 6, callback: v => v + '%' }, grid: { color: grid }, border: { display: false } }
       },
       plugins: { legend: { display: false },
@@ -676,32 +782,82 @@ function renderHumidity(dr) {
   });
 }
 
+function renderHist(dr) {
+  const isT = metric === 'temp', step = RANGES[hours].step;
+  const src = isT ? dr : withHum(dr);
+  const W = isT ? 0.2 : 2;
+  const bins = new Map();
+  src.forEach(r => { const b = isT ? r1(Math.floor(r1(r.temp) / W + 1e-9) * W) : Math.floor(r.hum / W) * W; bins.set(b, (bins.get(b) || 0) + 1); });
+  const keys = [...bins.keys()].sort((a, b) => a - b);
+  const labels = [], vals = [], cols = [];
+  if (keys.length) for (let b = keys[0]; b <= keys[keys.length - 1] + 1e-9; b = isT ? r1(b + W) : b + W) {
+    labels.push(b); vals.push((bins.get(b) || 0) * step / 60);
+    cols.push(isT ? css(ZONE[zoneOf(b + 0.1)].var) : css(HZ[humZone(b + 1)].var));
+  }
+  const lab = b => isT ? b.toFixed(1) : String(b);
+  setText('histTitle', isT ? 'Розподіл температур' : 'Розподіл вологості');
+  setText('histHint', keys.length ? `Скільки годин ${isT ? 'температура' : 'вологість'} трималась у кожному інтервалі ${isT ? '0.2 °C' : '2%'}` : 'Немає даних');
+  if (cHist) cHist.destroy();
+  cHist = new Chart($('hist'), {
+    type: 'bar',
+    data: { labels: labels.map(lab), datasets: [{ data: vals, backgroundColor: cols, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', barPercentage: 0.9, categoryPercentage: 1 }] },
+    options: { maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: css('--text'), titleColor: css('--surface'), bodyColor: css('--surface'), displayColors: false,
+        callbacks: { title: i => isT ? `${i[0].label}–${(+i[0].label + 0.1).toFixed(1)} °C · ${ZONE[zoneOf(+i[0].label + 0.1)].name.toLowerCase()}` : `${i[0].label}–${+i[0].label + 1}% · ${HZ[humZone(+i[0].label + 1)].name.toLowerCase()}`, label: i => dur(i.parsed.y * H) } } },
+      scales: { x: { ticks: { color: css('--text-2'), maxTicksLimit: 7, maxRotation: 0, callback: (v, i) => lab(labels[i]) + (isT ? '°' : '%') }, grid: { display: false }, border: { color: css('--line-strong') } },
+                y: { ticks: { color: css('--text-2'), maxTicksLimit: 4, callback: v => (+v).toFixed(v < 10 ? 1 : 0) + ' год' }, grid: { color: css('--line') }, border: { display: false } } } }
+  });
+}
+
+function renderCharts(dr, d24) {
+  const isT = metric === 'temp';
+  $('wrapTemp').style.display = isT ? '' : 'none';
+  $('wrapHum').style.display = isT ? 'none' : '';
+  $('lgTemp').style.display = isT ? '' : 'none';
+  $('lgHum').style.display = isT ? 'none' : '';
+  $('humEmpty').style.display = 'none';
+  $('smoothLbl').style.display = isT ? '' : 'none';
+  if (isT) { if (cHum) { cHum.destroy(); cHum = null; } renderMain(dr, d24); }
+  else { if (cMain) { cMain.destroy(); cMain = null; } renderHumidity(dr); }
+  renderHist(dr);
+}
+
+// ----- аналіз -----
+function splitBar(title, dot, order, map, counts, n, rng) {
+  const p = k => Math.round(counts[k] / n * 100), step = RANGES[hours].step;
+  const bar = n ? order.filter(k => counts[k]).map(k => `<span style="flex:${counts[k]};background:var(${map[k].var})" title="${map[k].name}: ${p(k)}%">${p(k) >= 12 ? p(k) + '%' : ''}</span>`).join('') : '<span style="flex:1;background:var(--surface-2)"></span>';
+  const kv = order.map(k => `<div><span><span class="sw" style="background:var(${map[k].var})"></span>${map[k].name} <span style="color:var(--text-2)">${rng[k]}</span></span><b>${n ? p(k) + '% · ' + dur(counts[k] * step * M) : '–'}</b></div>`).join('');
+  return `<div class="zbar"><div class="k"><i style="background:var(${dot})"></i>${title}</div><div class="split">${bar}</div><div class="kv">${kv}</div></div>`;
+}
 function renderZones(dr) {
-  const c = zones(dr), n = dr.length || 1;
-  const p = k => Math.round(c[k] / n * 100);
-  const order = ['cold', 'comfort', 'warm'];
-  document.getElementById('split').innerHTML = dr.length ? order.filter(k => c[k]).map(k =>
-    `<span style="flex:${c[k]};background:var(${ZONE[k].var})" title="${ZONE[k].name}: ${p(k)}%">${p(k) >= 12 ? p(k) + '%' : ''}</span>`).join('')
-    : '<span style="flex:1;background:var(--surface-2)"></span>';
-  const step = RANGES[hours].step;
-  document.getElementById('zoneKv').innerHTML = order.map(k =>
-    `<div><span><span class="sw" style="background:var(${ZONE[k].var})"></span>${ZONE[k].name} <span style="color:var(--text-2)">${k === 'cold' ? '< ' + COLD : k === 'warm' ? '> ' + WARM : COLD + '–' + WARM} °C</span></span><b>${p(k)}% · ${dur(c[k] * step * M)}</b></div>`).join('');
+  const c = zones(dr), n = dr.length;
+  let html = splitBar('Температура', '--m-temp', ['cold', 'comfort', 'warm'], ZONE, c, n, { cold: `< ${COLD} °C`, comfort: `${COLD}–${WARM} °C`, warm: `> ${WARM} °C` });
+  const hd = withHum(dr);
+  if (hd.length) {
+    const hc = { dry: 0, ok: 0, wet: 0 }; hd.forEach(r => hc[humZone(r.hum)]++);
+    html += splitBar('Вологість', '--m-hum', ['dry', 'ok', 'wet'], HZ, hc, hd.length, { dry: `< ${HUM_LO}%`, ok: `${HUM_LO}–${HUM_HI}%`, wet: `> ${HUM_HI}%` });
+  }
+  $('zones').innerHTML = html;
 }
 
 function renderDayNight(d) {
-  const { day, night } = dayNight(d);
-  setText('dayAvg', day ? f1(day.avg) + ' °C' : '–');
-  setText('nightAvg', night ? f1(night.avg) + ' °C' : '–');
-  setText('dayRng', day ? `${f1(day.min.temp)} – ${f1(day.max.temp)} °C` : 'немає даних');
-  setText('nightRng', night ? `${f1(night.min.temp)} – ${f1(night.max.temp)} °C` : 'немає даних');
-  const diff = day && night ? day.avg - night.avg : null;
-  setText('dnDiff', diff == null ? 'Для порівняння потрібні дані і вдень, і вночі. Обери 24 год або 7 діб.' :
+  const t = dayNight(d), hd = withHum(d);
+  const h = hd.length ? dayNight(hd.map(r => ({ ts: r.ts, temp: r.hum }))) : null;
+  const cellT = s => s ? `<b>${f1(s.avg)}°</b><small>${f1(s.min.temp)}–${f1(s.max.temp)}</small>` : '–';
+  const cellH = s => s ? `<b>${Math.round(s.avg)}%</b><small>${Math.round(s.min.temp)}–${Math.round(s.max.temp)}</small>` : '–';
+  $('dayNight').innerHTML = `<table class="dn"><thead><tr><th></th><th>☀ День</th><th>☾ Ніч</th></tr></thead><tbody>
+    <tr><td>Темп.</td><td>${cellT(t.day)}</td><td>${cellT(t.night)}</td></tr>
+    ${h ? `<tr><td>Волог.</td><td>${cellH(h.day)}</td><td>${cellH(h.night)}</td></tr>` : ''}</tbody></table>`;
+  const diff = t.day && t.night ? t.day.avg - t.night.avg : null;
+  let txt = diff == null ? 'Для порівняння потрібні дані і вдень, і вночі. Обери 24 год або 7 діб.' :
     Math.abs(diff) < 0.15 ? 'Вдень і вночі температура майже однакова.' :
-    `Вночі в середньому на ${Math.abs(r1(diff)).toFixed(1)} °C ${diff > 0 ? 'холодніше' : 'тепліше'}, ніж удень.`);
+    `Вночі в середньому на ${Math.abs(r1(diff)).toFixed(1)} °C ${diff > 0 ? 'холодніше' : 'тепліше'}, ніж удень.`;
+  if (h && h.day && h.night && Math.abs(h.day.avg - h.night.avg) >= 3) txt += ` Вологість вночі ${h.night.avg > h.day.avg ? 'вища' : 'нижча'} на ${Math.round(Math.abs(h.day.avg - h.night.avg))}%.`;
+  setText('dnDiff', txt);
 }
 
 function renderEvents(ev) {
-  const box = document.getElementById('events');
+  const box = $('events');
   if (!ev.length) { box.innerHTML = '<div class="empty">Різких змін не було, температура змінювалась плавно.</div>'; return; }
   box.innerHTML = ev.slice(0, 8).map(e => {
     const mins = Math.max(1, Math.round((e.b.ts - e.a.ts) / M));
@@ -714,59 +870,44 @@ function renderEvents(ev) {
 }
 
 function renderHeatmap(dw) {
-  const el = document.getElementById('hm'), leg = document.getElementById('hmLegend');
+  const el = $('hm'), leg = $('hmLegend'), key = hmMetric, isT = key === 'temp';
   const days = [];
   const today = new Date(); today.setHours(0, 0, 0, 0);
   for (let i = 6; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push(d); }
-  const cell = new Map();
-  dw.forEach(r => { const d = new Date(r.ts); const k = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() + '|' + d.getHours(); const c = cell.get(k) || { s: 0, n: 0 }; c.s += r.temp; c.n++; cell.set(k, c); });
+  const mk = r => { const d = new Date(r.ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() + '|' + d.getHours(); };
+  const cell = new Map(), cellT = new Map();
+  dw.forEach(r => {
+    const k = mk(r), ct = cellT.get(k) || { s: 0, n: 0 }; ct.s += r.temp; ct.n++; cellT.set(k, ct);
+    if (r[key] != null) { const c = cell.get(k) || { s: 0, n: 0 }; c.s += r[key]; c.n++; cell.set(k, c); }
+  });
   const vals = [...cell.values()].map(c => c.s / c.n);
   const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
   const steps = ['--hm-c3', '--hm-c2', '--hm-c1', '--hm-0', '--hm-w1', '--hm-w2', '--hm-w3'];
-  const STEP = 0.4;
+  const STEP = isT ? 0.4 : 3;
   const colorOf = v => steps[Math.max(0, Math.min(6, 3 + Math.round((v - mean) / STEP)))];
+  const fmtV = v => isT ? f1(v) + ' °C' : Math.round(v) + ' %';
+  const fmtD = d => isT ? sgn(d) + ' °C' : sgnI(Math.round(d)) + ' %';
   const wd = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  let html = '<div></div>' + Array.from({ length: 24 }, (_, h) => `<div class="hr">${h % 3 === 0 ? pad(h) : ''}</div>`).join('');
+  let html = '<div></div>' + Array.from({ length: 24 }, (_, h) => `<div class="hr">${h % 6 === 0 ? `<span>${pad(h)}</span>` : ''}</div>`).join('');
   for (const d of days) {
-    const name = `${wd[d.getDay()]} ${dm(d.getTime())}`;
-    html += `<div class="lab">${name}</div>`;
+    const name = `${wd[d.getDay()]} ${dm(d.getTime())}`, isToday = d.getTime() === today.getTime();
+    html += `<div class="lab${isToday ? ' today' : ''}">${wd[d.getDay()]}</div>`;
     for (let h = 0; h < 24; h++) {
       const c = cell.get(d.getTime() + '|' + h);
       if (!c) { html += `<div class="c na" data-t="${name}, ${pad(h)}:00 · немає даних"></div>`; continue; }
       const v = c.s / c.n;
-      html += `<div class="c" style="background:var(${colorOf(v)})" data-t="${name}, ${pad(h)}:00–${pad(h)}:59 · ${f1(v)} °C (${sgn(v - mean)} від середньої)"></div>`;
+      html += `<div class="c" style="background:var(${colorOf(v)})" data-t="${name}, ${pad(h)}:00 · ${fmtV(v)} (${fmtD(v - mean)} від середньої)"></div>`;
     }
   }
   el.innerHTML = html;
+  $('hmPick').textContent = '';
   leg.innerHTML = vals.length
-    ? `<span>холодніше</span><span class="ramp">${steps.map(s => `<span style="background:var(${s})"></span>`).join('')}</span><span>тепліше</span><span>· середня за тиждень ${f1(mean)} °C, крок ${STEP.toFixed(1)} °C</span><span>· <span style="display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:middle;background:repeating-linear-gradient(135deg,var(--line-strong) 0 2px,transparent 2px 5px)"></span> немає даних</span>`
-    : 'Даних за тиждень ще немає.';
+    ? `<span>${isT ? 'холодніше' : 'сухіше'}</span><span class="ramp">${steps.map(s => `<span style="background:var(${s})"></span>`).join('')}</span><span>${isT ? 'тепліше' : 'вологіше'}</span><span>· середня ${fmtV(mean)}, крок ${isT ? '0.4 °C' : '3%'}</span>`
+    : (isT ? 'Даних за тиждень ще немає.' : 'Даних про вологість за тиждень ще немає.');
   const by = Array.from({ length: 24 }, () => ({ s: 0, n: 0 }));
   dw.forEach(r => { const h = new Date(r.ts).getHours(); by[h].s += r.temp; by[h].n++; });
   const prof = by.map((b, h) => b.n ? { h, v: b.s / b.n } : null).filter(Boolean);
   state.hourProfile = prof.length >= 12 ? prof : null;
-}
-
-function renderHist(dr) {
-  const step = RANGES[hours].step;
-  const bins = new Map();
-  dr.forEach(r => { const b = r1(Math.floor(r1(r.temp) / 0.2 + 1e-9) * 0.2); bins.set(b, (bins.get(b) || 0) + 1); });
-  const keys = [...bins.keys()].sort((a, b) => a - b);
-  const labels = [], vals = [], cols = [];
-  if (keys.length) for (let b = keys[0]; b <= keys[keys.length - 1] + 1e-9; b = r1(b + 0.2)) {
-    labels.push(b); vals.push((bins.get(b) || 0) * step / 60); cols.push(css(ZONE[zoneOf(b + 0.1)].var));
-  }
-  setText('histHint', keys.length ? 'Скільки годин температура трималась у кожному інтервалі 0.2 °C' : 'Немає даних');
-  if (cHist) cHist.destroy();
-  cHist = new Chart(document.getElementById('hist'), {
-    type: 'bar',
-    data: { labels: labels.map(b => b.toFixed(1)), datasets: [{ data: vals, backgroundColor: cols, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', barPercentage: 0.9, categoryPercentage: 1 }] },
-    options: { maintainAspectRatio: false, animation: false,
-      plugins: { legend: { display: false }, tooltip: { backgroundColor: css('--text'), titleColor: css('--surface'), bodyColor: css('--surface'), displayColors: false,
-        callbacks: { title: i => `${i[0].label}–${(+i[0].label + 0.1).toFixed(1)} °C · ${ZONE[zoneOf(+i[0].label + 0.1)].name.toLowerCase()}`, label: i => dur(i.parsed.y * H) } } },
-      scales: { x: { ticks: { color: css('--text-2'), maxTicksLimit: 8, maxRotation: 0, callback: (v, i) => labels[i].toFixed(1) + '°' }, grid: { display: false }, border: { color: css('--line-strong') } },
-                y: { ticks: { color: css('--text-2'), maxTicksLimit: 5, callback: v => (+v).toFixed(v < 10 ? 1 : 0) + ' год' }, grid: { color: css('--line') }, border: { display: false } } } }
-  });
 }
 
 function renderInsights(d24, ev) {
@@ -806,20 +947,29 @@ function renderInsights(d24, ev) {
   document.getElementById('insights').innerHTML = out.join('');
 }
 
+
 function renderTable(dr) {
   const an = anomalies(dr);
   const rows = dr.slice(-500).reverse();
   setText('tblTitle', `Усі виміри (${dr.length}${dr.length > 500 ? ', показано 500 останніх' : ''})`);
-  document.getElementById('rows').innerHTML = rows.map((r, i) => {
+  $('rows').innerHTML = rows.map((r, i) => {
     const prev = rows[i + 1];
     const d = prev ? r.temp - prev.temp : null;
     return `<tr><td>${full(r.ts)}</td><td class="n ${an.has(r.ts) ? 'flag' : ''}">${an.has(r.ts) ? '⚠ ' : ''}${f1(r.temp)}</td><td class="n" style="color:var(--text-2)">${d == null ? '' : sgn(d)}</td><td class="n">${r.hum == null ? '' : r.hum}</td></tr>`;
   }).join('');
 }
+function downloadCsv() {
+  const rows = ['time,temp_c,humidity_pct', ...(state.dr || []).map(r => `${new Date(r.ts).toISOString()},${r.temp},${r.hum == null ? '' : r.hum}`)];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  a.download = `climate-${hours}h.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 // ===== Цикл =====
 async function load(withWeek) {
-  const err = document.getElementById('err');
+  const err = $('err'), btn = $('refresh');
+  btn.classList.add('spin');
   try {
     const R = RANGES[hours];
     const d24 = await get(24, 0);
@@ -832,46 +982,61 @@ async function load(withWeek) {
     err.style.display = 'block';
     err.textContent = 'Не вдалося завантажити дані: ' + e.message + '. Спробую ще раз за хвилину.';
   }
+  btn.classList.remove('spin');
 }
 function render() {
   const { d24 = [], dr = [], dw = [] } = state;
   renderStatus(d24);
   renderHeatmap(dw);
-  renderHero(d24);
-  renderMain(dr, d24);
-  renderHumidity(dr);
+  renderOverview(d24);
+  renderCharts(dr, d24);
   renderZones(dr);
   renderDayNight(dr);
   const ev = events(d24);
   renderEvents(ev);
-  renderHist(dr);
   renderInsights(d24, ev);
   renderTable(dr);
 }
 
-document.querySelectorAll('#ranges button').forEach(b => {
-  b.classList.toggle('on', +b.dataset.h === hours);
-  b.onclick = () => {
-    hours = +b.dataset.h;
-    document.querySelectorAll('#ranges button').forEach(x => x.classList.toggle('on', x === b));
-    try { localStorage.setItem('range', hours); } catch {}
-    load(false);
-  };
+// ===== Керування =====
+const setOn = (sel, test) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('on', test(b)));
+setOn('#ranges button', b => +b.dataset.h === hours);
+setOn('#metricTabs button', b => b.dataset.m === metric);
+document.querySelectorAll('#ranges button').forEach(b => b.onclick = () => {
+  hours = +b.dataset.h;
+  setOn('#ranges button', x => x === b);
+  try { localStorage.setItem('range', hours); } catch {}
+  load(false);
 });
-const sm = document.getElementById('smooth');
+document.querySelectorAll('#metricTabs button').forEach(b => b.onclick = () => {
+  metric = b.dataset.m;
+  setOn('#metricTabs button', x => x === b);
+  try { localStorage.setItem('metric', metric); } catch {}
+  renderCharts(state.dr || [], state.d24 || []);
+});
+document.querySelectorAll('#hmTabs button').forEach(b => b.onclick = () => {
+  hmMetric = b.dataset.m;
+  setOn('#hmTabs button', x => x === b);
+  renderHeatmap(state.dw || []);
+  renderInsights(state.d24 || [], events(state.d24 || []));
+});
+const sm = $('smooth');
 sm.checked = smooth;
-sm.onchange = () => { smooth = sm.checked; try { localStorage.setItem('smooth', smooth ? '1' : '0'); } catch {} render(); };
-document.getElementById('theme').onclick = () => {
+sm.onchange = () => { smooth = sm.checked; try { localStorage.setItem('smooth', smooth ? '1' : '0'); } catch {} if (metric === 'temp') renderMain(state.dr || [], state.d24 || []); };
+$('theme').onclick = () => {
   root.dataset.theme = isDark() ? 'light' : 'dark';
   try { localStorage.setItem('theme', root.dataset.theme); } catch {}
-  render();
+  if (state.d24) render();
 };
+$('refresh').onclick = () => load(true);
+$('csv').onclick = downloadCsv;
 const mq = matchMedia('(prefers-color-scheme: dark)');
 if (mq.addEventListener) mq.addEventListener('change', () => state.d24 && render());
 
-const tip = document.getElementById('tip');
-const hmEl = document.getElementById('hm');
+// підказка на теплокарті: наведення на ПК, дотик на телефоні
+const tip = $('tip'), hmEl = $('hm');
 hmEl.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
   const t = e.target.closest('.c');
   if (!t) { tip.style.opacity = 0; return; }
   tip.textContent = t.dataset.t; tip.style.opacity = 1;
@@ -879,11 +1044,31 @@ hmEl.addEventListener('pointermove', e => {
   tip.style.top = (e.clientY - 38) + 'px';
 });
 hmEl.addEventListener('pointerleave', () => { tip.style.opacity = 0; });
+hmEl.addEventListener('click', e => {
+  const t = e.target.closest('.c');
+  hmEl.querySelectorAll('.c.sel').forEach(x => x.classList.remove('sel'));
+  if (!t) { $('hmPick').textContent = ''; return; }
+  t.classList.add('sel');
+  $('hmPick').textContent = t.dataset.t;
+});
+
+// підсвітка розділу в нижньому меню
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) setOn('#nav a', a => a.getAttribute('href') === '#' + e.target.id);
+  }), { rootMargin: '-30% 0px -60% 0px' });
+  document.querySelectorAll('main section').forEach(s => io.observe(s));
+}
+
+addEventListener('scroll', () => {
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 6) setOn('#nav a', a => a.getAttribute('href') === '#data');
+}, { passive: true });
 
 load(true);
 let tick = 0;
 setInterval(() => { tick++; if (demo) { renderStatus(state.d24 || []); return; } load(tick % 10 === 0); }, 60e3);
 setInterval(() => { if (state.d24) renderStatus(state.d24); }, 15e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !demo) load(false); });
 </script>
 </body>
 </html>
